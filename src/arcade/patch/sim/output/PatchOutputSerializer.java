@@ -3,6 +3,7 @@ package arcade.patch.sim.output;
 import java.lang.reflect.Type;
 import java.util.ArrayList;
 import java.util.HashMap;
+
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 import com.google.gson.JsonArray;
@@ -10,10 +11,12 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonSerializationContext;
 import com.google.gson.JsonSerializer;
+
 import arcade.core.agent.cell.CellContainer;
 import arcade.core.env.location.Location;
 import arcade.core.env.location.LocationContainer;
 import arcade.core.sim.Series;
+import static arcade.core.sim.Simulation.DEFAULT_LOCATION_TYPE;
 import arcade.core.sim.output.OutputSerializer;
 import arcade.patch.agent.cell.PatchCellContainer;
 import arcade.patch.env.component.PatchComponentSitesGraph;
@@ -25,9 +28,8 @@ import arcade.patch.env.location.CoordinateXYZ;
 import arcade.patch.env.location.PatchLocation;
 import arcade.patch.env.location.PatchLocationContainer;
 import arcade.patch.sim.PatchSeries;
-import arcade.patch.util.PatchEnums.State;
-import static arcade.core.sim.Simulation.DEFAULT_LOCATION_TYPE;
 import static arcade.patch.sim.PatchSimulation.PATCH_LAYER_TYPE;
+import arcade.patch.util.PatchEnums.State;
 
 /**
  * Container class for patch-specific object serializers.
@@ -226,6 +228,8 @@ public final class PatchOutputSerializer {
      *         "shear": (shear),
      *         "stress": (stress),
      *         "flow": (flow),
+     *         "fraction": (fraction),
+     *         "transport": (transport),
      *     }
      * </pre>
      */
