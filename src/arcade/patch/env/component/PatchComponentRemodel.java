@@ -180,6 +180,7 @@ public class PatchComponentRemodel implements Component {
         // If any edges are removed, log each connected component separately.
         // Otherwise, recalculate pressure, flow, and stresses.
         if (!removedEdges.isEmpty()) {
+            PatchComponentSitesGraphUtilities.updateGraph(graph);
             int timestamp = (int) sim.getSchedule().getTime();
             for (List<SiteEdge> component : GraphEdgeEventLog.groupConnected(removedEdges)) {
                 GraphEdgeEventLog eventLog =

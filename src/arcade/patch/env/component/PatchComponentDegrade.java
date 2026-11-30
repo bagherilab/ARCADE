@@ -132,6 +132,7 @@ public class PatchComponentDegrade implements Component {
         // If any edges are removed, log each connected component separately.
         // Otherwise, recalculate calculate stresses.
         if (!removedEdges.isEmpty()) {
+            PatchComponentSitesGraphUtilities.updateGraph(graph);
             int timestamp = (int) sim.getSchedule().getTime();
             for (List<SiteEdge> component : GraphEdgeEventLog.groupConnected(removedEdges)) {
                 GraphEdgeEventLog eventLog =
