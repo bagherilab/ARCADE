@@ -246,6 +246,10 @@ public final class PatchOutputSerializer {
             json.addProperty("shear", src.getShear());
             json.addProperty("stress", src.getCircum());
             json.addProperty("flow", src.getFlow());
+            if (src.isStented()) {
+                json.addProperty("stented", true);
+                json.addProperty("stentRadius", src.getStentRadius());
+            }
             json.addProperty("fraction", src.getFraction());
             json.addProperty("transport", src.getTransport());
 

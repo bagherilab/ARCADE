@@ -35,6 +35,10 @@ Valid options for classes include:
 `remodel`
 : Component for remodeling graph sites
 : _Requires `graph_sites_simple` or `graph_sites_complex` component_
+
+`stent`
+: Component for stenting non-branching graph edge paths
+: _Requires `graph_sites_simple` or `graph_sites_complex` component_
 {% endif %}
 
 | ATTRIBUTE | DESCRIPTION                   | TYPE    | REQUIRED |

@@ -540,6 +540,16 @@ public abstract class PatchComponentSitesGraph extends PatchComponentSites {
         /** Scaled shear stress. */
         double shearScaled;
 
+        /** {@code true} if the edge is stented, {@code false} otherwise. */
+        boolean stented;
+
+        /**
+         * Minimum radius enforced by a stent [um].
+         *
+         * <p>{@link Double#NaN} if the edge is not stented.
+         */
+        double stentRadius;
+
         /** Concentration fraction in edge. */
         HashMap<String, Double> fraction;
 
@@ -561,6 +571,8 @@ public abstract class PatchComponentSitesGraph extends PatchComponentSites {
             isVisited = false;
             isPerfused = false;
             isIgnored = false;
+            stented = false;
+            stentRadius = Double.NaN;
             fraction = new HashMap<>();
             transport = new HashMap<>();
         }
@@ -645,6 +657,24 @@ public abstract class PatchComponentSitesGraph extends PatchComponentSites {
          */
         public double getFlow() {
             return flow;
+        }
+
+        /**
+         * Gets whether the edge is stented.
+         *
+         * @return {@code true} if the edge is stented, {@code false} otherwise
+         */
+        public boolean isStented() {
+            return stented;
+        }
+
+        /**
+         * Get the stent radius floor of the edge.
+         *
+         * @return the stent radius, or {@link Double#NaN} if not stented
+         */
+        public double getStentRadius() {
+            return stentRadius;
         }
 
         /**

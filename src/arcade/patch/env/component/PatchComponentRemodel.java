@@ -159,6 +159,11 @@ public class PatchComponentRemodel implements Component {
             edge.radius = rmNew - (amNew / rmNew) / 2;
             edge.wall = amNew / rmNew;
 
+            // Enforce stent radius floor if the edge is stented.
+            if (edge.stented) {
+                edge.radius = Math.max(edge.radius, edge.stentRadius);
+            }
+
             // Check if ratio is too high.
             if (edge.wall / edge.radius > MAXIMUM_WALL_RADIUS_FRACTION) {
                 edge.wall = edge.radius * MAXIMUM_WALL_RADIUS_FRACTION;

@@ -162,4 +162,10 @@
     <component class="remodel" id="SCALE_METABOLIC" value="0.01" description="metabolic demand scaling" />
     <component class="remodel" id="SCALE_TAU" value="0.01" description="shear stress contribution to area mass scaling" />
     <component class="remodel" id="SCALE_SIGMA" value="0.5" description="circumferential stress contribution to radius scaling" />
+
+    <!-- stent component parameters -->
+    <component class="stent" id="STENT_TIME" value="0" units="min" description="timepoint at which stents are added" />
+    <component class="stent" id="STENT_RADIUS" value="10" units="um" description="minimum radius enforced on stented edges" />
+    <component class="stent" id="NUMBER_OF_PATHS" value="1" description="number of top-ranked paths to stent" />
+    <component class="stent" id="SELECTION_CRITERION" value="FLOW_RATE" description="criterion for selecting paths (FLOW_RATE, PRESSURE, RADIUS, THICKNESS)" />
 </parameters>
