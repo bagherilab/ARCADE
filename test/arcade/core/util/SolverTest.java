@@ -3,7 +3,8 @@ package arcade.core.util;
 import org.junit.jupiter.api.Test;
 import arcade.core.util.Solver.Equations;
 import arcade.core.util.Solver.Function;
-import static org.junit.jupiter.api.Assertions.*;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 
 public class SolverTest {
     @Test
@@ -201,14 +202,6 @@ public class SolverTest {
     }
 
     @Test
-    public void testBisection_exceedsMaxIterations_returnsNan() {
-        Function f = (x) -> x * x - 2;
-        double result = Solver.bisection(f, 0, 2, 3);
-
-        assertEquals(Double.NaN, result, 0.001);
-    }
-
-    @Test
     public void testBisection_quadraticFunction_returnsAnswer() {
         Function f = (x) -> x * x - 2;
         double result = Solver.bisection(f, 0, 2);
@@ -235,22 +228,5 @@ public class SolverTest {
         double result = Solver.bisection(f, 2, 0);
 
         assertEquals(1.41421, result, 0.0001);
-    }
-
-    @Test
-    public void testBisection_exceedsMaxIterations_returnsNaN() {
-        Function f = (x) -> x * x - 2;
-        double result = Solver.bisection(f, 2, 0, 2);
-
-        assertEquals(Double.NaN, result, 0.001);
-    }
-
-    @Test
-    public void testBisection_givenPrecision_returnsAnswersWithinPrecision() {
-        Function f = (x) -> x * x - 2;
-        double result = Solver.bisection(f, 2, 0, 1E-3);
-
-        assertEquals(1.41421, result, 1E-3);
-        assertNotEquals(1.41421, result, 1E-4);
     }
 }

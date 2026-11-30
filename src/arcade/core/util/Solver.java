@@ -2,7 +2,13 @@ package arcade.core.util;
 
 import java.util.ArrayList;
 import arcade.core.util.Matrix.Value;
-import static arcade.core.util.Matrix.*;
+import static arcade.core.util.Matrix.add;
+import static arcade.core.util.Matrix.forwardSubstitution;
+import static arcade.core.util.Matrix.multiply;
+import static arcade.core.util.Matrix.normalize;
+import static arcade.core.util.Matrix.scale;
+import static arcade.core.util.Matrix.subtract;
+import static arcade.core.util.Matrix.toSparse;
 
 /**
  * Static utility class implementing various numerical solvers.
@@ -424,7 +430,7 @@ public class Solver {
      * @param a the lower bound on the interval
      * @param b the upper bound on the interval
      * @param maxIters the maximum number of iterations
-     * @param tolerance the tolerance for error
+     * @param tolerance the error tolerance
      * @return the root of the function
      */
     public static double bisection(
@@ -479,37 +485,5 @@ public class Solver {
      */
     public static double bisection(Function func, double a, double b) {
         return bisection(func, a, b, MAX_ITERS, DELTA);
-    }
-
-    /**
-     * Finds root using bisection method with default maximum iterations.
-     *
-     * <p>Root is found by repeatedly bisecting the interval and selecting the interval in which the
-     * function changes sign. If no root is found, the simulation will throw an ArithmeticException.
-     *
-     * @param func the function
-     * @param a the lower bound on the interval
-     * @param b the upper bound on the interval
-     * @param delta the error tolerance
-     * @return the root of the function
-     */
-    public static double bisection(Function func, double a, double b, double delta) {
-        return bisection(func, a, b, MAX_ITERS, delta);
-    }
-
-    /**
-     * Finds root using bisection method with default tolerance.
-     *
-     * <p>Root is found by repeatedly bisecting the interval and selecting the interval in which the
-     * function changes sign. If no root is found, the simulation will throw an ArithmeticException.
-     *
-     * @param func the function
-     * @param a the lower bound on the interval
-     * @param b the upper bound on the interval
-     * @param maxIters the maximum number of iterations
-     * @return the root of the function
-     */
-    public static double bisection(Function func, double a, double b, int maxIters) {
-        return bisection(func, a, b, maxIters, DELTA);
     }
 }
