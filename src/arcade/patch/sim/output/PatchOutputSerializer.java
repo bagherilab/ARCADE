@@ -226,6 +226,8 @@ public final class PatchOutputSerializer {
      *         "shear": (shear),
      *         "stress": (stress),
      *         "flow": (flow),
+     *         "fraction": (fraction),
+     *         "transport": (transport),
      *     }
      * </pre>
      */
