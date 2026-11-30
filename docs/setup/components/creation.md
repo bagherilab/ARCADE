@@ -39,6 +39,10 @@ Valid options for classes include:
 `stent`
 : Component for stenting non-branching graph edge paths
 : _Requires `graph_sites_simple` or `graph_sites_complex` component_
+
+`ablation`
+: Component for ablating non-branching graph edge paths
+: _Requires `graph_sites_simple` or `graph_sites_complex` component_
 {% endif %}
 
 | ATTRIBUTE | DESCRIPTION                   | TYPE    | REQUIRED |

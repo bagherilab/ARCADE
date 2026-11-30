@@ -8,6 +8,7 @@ import arcade.patch.agent.action.PatchActionConvert;
 import arcade.patch.agent.action.PatchActionInsert;
 import arcade.patch.agent.action.PatchActionRemove;
 import arcade.patch.agent.cell.PatchCellFactory;
+import arcade.patch.env.component.PatchComponentAblation;
 import arcade.patch.env.component.PatchComponentCycle;
 import arcade.patch.env.component.PatchComponentDegrade;
 import arcade.patch.env.component.PatchComponentPulse;
@@ -85,6 +86,8 @@ public final class PatchSimulationHex extends PatchSimulation {
                 return new PatchComponentRemodel(series, parameters);
             case "stent":
                 return new PatchComponentStent(series, parameters);
+            case "ablation":
+                return new PatchComponentAblation(series, parameters);
             default:
                 return null;
         }
