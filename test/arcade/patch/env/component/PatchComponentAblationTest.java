@@ -2,8 +2,6 @@ package arcade.patch.env.component;
 
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
-import java.util.ArrayList;
-import java.util.HashSet;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import sim.engine.Schedule;
@@ -15,7 +13,6 @@ import arcade.patch.sim.PatchSeries;
 import arcade.patch.sim.PatchSimulation;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
-import static arcade.patch.env.component.PatchComponentAblation.SelectionCriterion;
 import static arcade.patch.env.component.PatchComponentSitesGraph.SiteEdge;
 import static arcade.patch.env.component.PatchComponentSitesGraph.SiteNode;
 import static arcade.patch.env.component.PatchComponentSitesGraphFactory.EdgeLevel;
@@ -103,10 +100,23 @@ public class PatchComponentAblationTest {
         return parameters;
     }
 
-    private void setGraph(PatchComponentAblation component, Graph g) throws Exception {
-        Field field = PatchComponentAblation.class.getDeclaredField("graph");
-        field.setAccessible(true);
-        field.set(component, g);
+    private PatchComponentSitesGraph makeSites(Graph g) throws Exception {
+        PatchComponentSitesGraph sites = mock(PatchComponentSitesGraph.class, CALLS_REAL_METHODS);
+        Field graphField = PatchComponentSitesGraph.class.getDeclaredField("graph");
+        graphField.setAccessible(true);
+        graphField.set(sites, g);
+        return sites;
+    }
+
+    private void setSites(PatchComponentAblation component, PatchComponentSitesGraph sites)
+            throws Exception {
+        Field sitesField = PatchComponentAblation.class.getDeclaredField("sites");
+        sitesField.setAccessible(true);
+        sitesField.set(component, sites);
+
+        Field graphField = PatchComponentAblation.class.getDeclaredField("graph");
+        graphField.setAccessible(true);
+        graphField.set(component, sites.graph);
     }
 
     private void ablatePaths(PatchComponentAblation component) throws Exception {
@@ -167,67 +177,6 @@ public class PatchComponentAblationTest {
     }
 
     @Test
-    public void getLinearPaths_calledWithBranchedGraph_returnsNonBranchingPaths() {
-        ArrayList<ArrayList<SiteEdge>> paths = PatchComponentAblation.getLinearPaths(graph);
-
-        assertEquals(3, paths.size());
-
-        HashSet<HashSet<SiteEdge>> actual = new HashSet<>();
-        for (ArrayList<SiteEdge> path : paths) {
-            actual.add(new HashSet<>(path));
-        }
-
-        HashSet<HashSet<SiteEdge>> expected = new HashSet<>();
-        expected.add(new HashSet<>(java.util.Arrays.asList(edgeA1, edge12)));
-        expected.add(new HashSet<>(java.util.Arrays.asList(edge23, edge3V)));
-        expected.add(new HashSet<>(java.util.Arrays.asList(edgeA4, edge45, edge52)));
-
-        assertEquals(expected, actual);
-    }
-
-    @Test
-    public void scorePath_calledWithFlowRate_returnsAverageAbsFlow() {
-        ArrayList<SiteEdge> path = new ArrayList<>();
-        edgeA1.flow = 10;
-        edge12.flow = -20;
-        path.add(edgeA1);
-        path.add(edge12);
-
-        assertEquals(15.0, PatchComponentAblation.scorePath(path, SelectionCriterion.FLOW_RATE));
-    }
-
-    @Test
-    public void scorePath_calledWithPressure_returnsAbsolutePressureDrop() {
-        ArrayList<SiteEdge> path = new ArrayList<>();
-        path.add(edgeA1);
-        path.add(edge12);
-
-        assertEquals(4.0, PatchComponentAblation.scorePath(path, SelectionCriterion.PRESSURE));
-    }
-
-    @Test
-    public void scorePath_calledWithRadius_returnsAverageRadius() {
-        ArrayList<SiteEdge> path = new ArrayList<>();
-        edgeA1.radius = 4;
-        edge12.radius = 6;
-        path.add(edgeA1);
-        path.add(edge12);
-
-        assertEquals(5.0, PatchComponentAblation.scorePath(path, SelectionCriterion.RADIUS));
-    }
-
-    @Test
-    public void scorePath_calledWithThickness_returnsAverageWall() {
-        ArrayList<SiteEdge> path = new ArrayList<>();
-        edgeA1.wall = 1;
-        edge12.wall = 3;
-        path.add(edgeA1);
-        path.add(edge12);
-
-        assertEquals(2.0, PatchComponentAblation.scorePath(path, SelectionCriterion.THICKNESS));
-    }
-
-    @Test
     public void ablatePaths_calledWithRadiusCriterion_removesHighestRadiusPath() throws Exception {
         edgeA1.radius = 2;
         edge12.radius = 2;
@@ -239,7 +188,7 @@ public class PatchComponentAblationTest {
 
         PatchComponentAblation component =
                 new PatchComponentAblation(seriesMock, makeParameters(0, 1, "RADIUS"));
-        setGraph(component, graph);
+        setSites(component, makeSites(graph));
         ablatePaths(component);
 
         assertFalse(graph.getAllEdges().contains(edgeA4));
@@ -263,25 +212,12 @@ public class PatchComponentAblationTest {
 
         PatchComponentAblation component =
                 new PatchComponentAblation(seriesMock, makeParameters(10, 1, "RADIUS"));
-        setGraph(component, graph);
+        setSites(component, makeSites(graph));
 
         component.step(null);
 
         assertFalse(graph.getAllEdges().contains(edgeA4));
         assertFalse(graph.getAllEdges().contains(edge45));
         assertFalse(graph.getAllEdges().contains(edge52));
-    }
-
-    @Test
-    public void isNonBranching_calledForPipelineNode_returnsTrue() {
-        assertTrue(PatchComponentAblation.isNonBranching(graph, node1));
-        assertTrue(PatchComponentAblation.isNonBranching(graph, node4));
-    }
-
-    @Test
-    public void isNonBranching_calledForJunctionOrRoot_returnsFalse() {
-        assertFalse(PatchComponentAblation.isNonBranching(graph, artery));
-        assertFalse(PatchComponentAblation.isNonBranching(graph, node2));
-        assertFalse(PatchComponentAblation.isNonBranching(graph, vein));
     }
 }

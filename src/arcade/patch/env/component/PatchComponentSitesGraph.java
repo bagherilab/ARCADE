@@ -19,10 +19,9 @@ import arcade.patch.env.component.PatchComponentSitesGraphFactory.EdgeType;
 import arcade.patch.env.location.CoordinateXYZ;
 import arcade.patch.sim.PatchSeries;
 import arcade.patch.util.PatchEnums.ComponentType;
-import static arcade.patch.env.component.PatchComponentSitesGraphFactory.EdgeLevel;
-import static arcade.patch.env.component.PatchComponentSitesGraphFactory.EdgeTag;
-import static arcade.patch.env.component.PatchComponentSitesGraphFactory.EdgeType;
-import static arcade.patch.env.component.PatchComponentSitesGraphUtilities.*;
+import static arcade.patch.env.component.PatchComponentSitesGraphUtilities.getPartial;
+import static arcade.patch.env.component.PatchComponentSitesGraphUtilities.getTotal;
+import static arcade.patch.env.component.PatchComponentSitesGraphUtilities.updateTraverse;
 
 /**
  * Extension of {@link PatchComponentSites} for graph sites.
@@ -117,6 +116,93 @@ public abstract class PatchComponentSitesGraph extends PatchComponentSites {
      */
     public Graph getGraph() {
         return graph;
+    }
+
+    /**
+     * Checks whether the node lies in the middle of a non-branching path.
+     *
+     * @param node the node
+     * @return {@code true} if the node has one active in-edge and one active out-edge
+     */
+    public boolean isNonBranching(SiteNode node) {
+        return getActiveInDegree(node) == 1 && getActiveOutDegree(node) == 1;
+    }
+
+    /**
+     * Gets the other non-ignored edge incident to the given node.
+     *
+     * @param node the node
+     * @param exclude the edge to exclude
+     * @return the other edge, or {@code null} if not found
+     */
+    public SiteEdge getOtherEdge(SiteNode node, SiteEdge exclude) {
+        SiteEdge other = null;
+
+        Bag in = graph.getEdgesIn(node);
+        if (in != null) {
+            for (Object obj : in) {
+                SiteEdge edge = (SiteEdge) obj;
+                if (!edge.equals(exclude) && !edge.isIgnored) {
+                    if (other != null) {
+                        return null;
+                    }
+                    other = edge;
+                }
+            }
+        }
+
+        Bag out = graph.getEdgesOut(node);
+        if (out != null) {
+            for (Object obj : out) {
+                SiteEdge edge = (SiteEdge) obj;
+                if (!edge.equals(exclude) && !edge.isIgnored) {
+                    if (other != null) {
+                        return null;
+                    }
+                    other = edge;
+                }
+            }
+        }
+
+        return other;
+    }
+
+    /**
+     * Gets the number of non-ignored incoming edges at the given node.
+     *
+     * @param node the node
+     * @return the active in degree
+     */
+    public int getActiveInDegree(SiteNode node) {
+        int degree = 0;
+        Bag in = graph.getEdgesIn(node);
+        if (in != null) {
+            for (Object obj : in) {
+                if (!((SiteEdge) obj).isIgnored) {
+                    degree++;
+                }
+            }
+        }
+        return degree;
+    }
+
+    /**
+     * Gets the number of non-ignored outgoing edges at the given node.
+     *
+     * @param node the node
+     * @return the active out degree
+     */
+    public int getActiveOutDegree(SiteNode node) {
+        int degree = 0;
+        Bag out = graph.getEdgesOut(node);
+        if (out != null) {
+            for (Object obj : out) {
+                if (!((SiteEdge) obj).isIgnored) {
+                    degree++;
+                }
+            }
+        }
+        return degree;
     }
 
     /**

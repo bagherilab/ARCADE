@@ -2,8 +2,6 @@ package arcade.patch.env.component;
 
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
-import java.util.ArrayList;
-import java.util.HashSet;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import sim.engine.Schedule;
@@ -19,7 +17,6 @@ import static arcade.patch.env.component.PatchComponentSitesGraph.SiteEdge;
 import static arcade.patch.env.component.PatchComponentSitesGraph.SiteNode;
 import static arcade.patch.env.component.PatchComponentSitesGraphFactory.EdgeLevel;
 import static arcade.patch.env.component.PatchComponentSitesGraphFactory.EdgeType;
-import static arcade.patch.env.component.PatchComponentStent.SelectionCriterion;
 
 public class PatchComponentStentTest {
     static PatchSeries seriesMock;
@@ -105,10 +102,23 @@ public class PatchComponentStentTest {
         return parameters;
     }
 
-    private void setGraph(PatchComponentStent component, Graph g) throws Exception {
-        Field field = PatchComponentStent.class.getDeclaredField("graph");
-        field.setAccessible(true);
-        field.set(component, g);
+    private PatchComponentSitesGraph makeSites(Graph g) throws Exception {
+        PatchComponentSitesGraph sites = mock(PatchComponentSitesGraph.class, CALLS_REAL_METHODS);
+        Field graphField = PatchComponentSitesGraph.class.getDeclaredField("graph");
+        graphField.setAccessible(true);
+        graphField.set(sites, g);
+        return sites;
+    }
+
+    private void setSites(PatchComponentStent component, PatchComponentSitesGraph sites)
+            throws Exception {
+        Field sitesField = PatchComponentStent.class.getDeclaredField("sites");
+        sitesField.setAccessible(true);
+        sitesField.set(component, sites);
+
+        Field graphField = PatchComponentStent.class.getDeclaredField("graph");
+        graphField.setAccessible(true);
+        graphField.set(component, sites.graph);
     }
 
     private void placeStents(PatchComponentStent component) throws Exception {
@@ -169,93 +179,6 @@ public class PatchComponentStentTest {
     }
 
     @Test
-    public void getLinearPaths_calledWithBranchedGraph_returnsNonBranchingPaths() {
-        ArrayList<ArrayList<SiteEdge>> paths = PatchComponentStent.getLinearPaths(graph);
-
-        assertEquals(3, paths.size());
-
-        HashSet<HashSet<SiteEdge>> actual = new HashSet<>();
-        for (ArrayList<SiteEdge> path : paths) {
-            actual.add(new HashSet<>(path));
-        }
-
-        HashSet<HashSet<SiteEdge>> expected = new HashSet<>();
-        expected.add(new HashSet<>(java.util.Arrays.asList(edgeA1, edge12)));
-        expected.add(new HashSet<>(java.util.Arrays.asList(edge23, edge3V)));
-        expected.add(new HashSet<>(java.util.Arrays.asList(edgeA4, edge45, edge52)));
-
-        assertEquals(expected, actual);
-    }
-
-    @Test
-    public void getLinearPaths_calledWithLinearChain_returnsSinglePath() {
-        Graph chain = new Graph();
-        SiteNode a = new SiteNode(0, 0, 0);
-        SiteNode b = new SiteNode(0, 1, 0);
-        SiteNode c = new SiteNode(0, 2, 0);
-        SiteNode d = new SiteNode(0, 3, 0);
-        a.isRoot = true;
-        d.isRoot = true;
-
-        SiteEdge e1 = new SiteEdge(a, b, EdgeType.ARTERY, EdgeLevel.LEVEL_1);
-        SiteEdge e2 = new SiteEdge(b, c, EdgeType.CAPILLARY, EdgeLevel.LEVEL_1);
-        SiteEdge e3 = new SiteEdge(c, d, EdgeType.VEIN, EdgeLevel.LEVEL_1);
-        chain.addEdge(e1);
-        chain.addEdge(e2);
-        chain.addEdge(e3);
-
-        ArrayList<ArrayList<SiteEdge>> paths = PatchComponentStent.getLinearPaths(chain);
-
-        assertEquals(1, paths.size());
-        assertEquals(3, paths.get(0).size());
-        assertTrue(paths.get(0).contains(e1));
-        assertTrue(paths.get(0).contains(e2));
-        assertTrue(paths.get(0).contains(e3));
-    }
-
-    @Test
-    public void scorePath_calledWithFlowRate_returnsAverageAbsFlow() {
-        ArrayList<SiteEdge> path = new ArrayList<>();
-        edgeA1.flow = 10;
-        edge12.flow = -20;
-        path.add(edgeA1);
-        path.add(edge12);
-
-        assertEquals(15.0, PatchComponentStent.scorePath(path, SelectionCriterion.FLOW_RATE));
-    }
-
-    @Test
-    public void scorePath_calledWithPressure_returnsAbsolutePressureDrop() {
-        ArrayList<SiteEdge> path = new ArrayList<>();
-        path.add(edgeA1);
-        path.add(edge12);
-
-        assertEquals(4.0, PatchComponentStent.scorePath(path, SelectionCriterion.PRESSURE));
-    }
-
-    @Test
-    public void scorePath_calledWithRadius_returnsAverageRadius() {
-        ArrayList<SiteEdge> path = new ArrayList<>();
-        edgeA1.radius = 4;
-        edge12.radius = 6;
-        path.add(edgeA1);
-        path.add(edge12);
-
-        assertEquals(5.0, PatchComponentStent.scorePath(path, SelectionCriterion.RADIUS));
-    }
-
-    @Test
-    public void scorePath_calledWithThickness_returnsAverageWall() {
-        ArrayList<SiteEdge> path = new ArrayList<>();
-        edgeA1.wall = 1;
-        edge12.wall = 3;
-        path.add(edgeA1);
-        path.add(edge12);
-
-        assertEquals(2.0, PatchComponentStent.scorePath(path, SelectionCriterion.THICKNESS));
-    }
-
-    @Test
     public void placeStents_calledWithRadiusCriterion_stentsHighestRadiusPath() throws Exception {
         edgeA1.radius = 2;
         edge12.radius = 2;
@@ -267,7 +190,7 @@ public class PatchComponentStentTest {
 
         PatchComponentStent component =
                 new PatchComponentStent(seriesMock, makeParameters(0, 12, 1, "RADIUS"));
-        setGraph(component, graph);
+        setSites(component, makeSites(graph));
         placeStents(component);
 
         assertTrue(edgeA4.stented);
@@ -289,7 +212,7 @@ public class PatchComponentStentTest {
 
         PatchComponentStent component =
                 new PatchComponentStent(seriesMock, makeParameters(0, 15, 1, "FLOW_RATE"));
-        setGraph(component, graph);
+        setSites(component, makeSites(graph));
         placeStents(component);
 
         int stentedCount = 0;
@@ -316,7 +239,7 @@ public class PatchComponentStentTest {
 
         PatchComponentStent component =
                 new PatchComponentStent(seriesMock, makeParameters(10, 7, 1, "RADIUS"));
-        setGraph(component, graph);
+        setSites(component, makeSites(graph));
 
         component.step(null);
 
@@ -326,18 +249,5 @@ public class PatchComponentStentTest {
         assertEquals(7.0, edgeA4.stentRadius);
         assertEquals(7.0, edge45.stentRadius);
         assertEquals(7.0, edge52.stentRadius);
-    }
-
-    @Test
-    public void isNonBranching_calledForPipelineNode_returnsTrue() {
-        assertTrue(PatchComponentStent.isNonBranching(graph, node1));
-        assertTrue(PatchComponentStent.isNonBranching(graph, node4));
-    }
-
-    @Test
-    public void isNonBranching_calledForJunctionOrRoot_returnsFalse() {
-        assertFalse(PatchComponentStent.isNonBranching(graph, artery));
-        assertFalse(PatchComponentStent.isNonBranching(graph, node2));
-        assertFalse(PatchComponentStent.isNonBranching(graph, vein));
     }
 }

@@ -4,6 +4,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashSet;
 import java.util.LinkedHashSet;
+import java.util.LinkedList;
 import sim.util.Bag;
 import ec.util.MersenneTwisterFast;
 import arcade.core.util.Graph;
@@ -20,6 +21,21 @@ import arcade.patch.env.component.PatchComponentSitesGraphFactory.Root;
 
 /** Container for utility functions used by {@link PatchComponentSitesGraph}. */
 abstract class PatchComponentSitesGraphUtilities {
+    /** Criteria for selecting edge paths. */
+    enum SelectionCriterion {
+        /** Paths with the highest flow rate. */
+        FLOW_RATE,
+
+        /** Paths with the highest pressure drop from first to last node. */
+        PRESSURE,
+
+        /** Paths with the highest radius. */
+        RADIUS,
+
+        /** Paths with the largest wall thickness. */
+        THICKNESS
+    }
+
     /** Calculation types. */
     enum CalculationType {
         /** Code for upstream radius calculation for all edge types. */
@@ -1018,6 +1034,192 @@ abstract class PatchComponentSitesGraphUtilities {
 
         Collections.reverse(path);
         return path;
+    }
+
+    /**
+     * Enumerates maximal non-branching edge paths in the graph.
+     *
+     * <p>A path is a continuous sequence of edges whose internal nodes are non-branching: exactly
+     * one non-ignored incoming edge and one non-ignored outgoing edge.
+     *
+     * @param sites the patch component sites graph
+     * @return the list of non-branching paths
+     */
+    static ArrayList<ArrayList<SiteEdge>> getLinearPaths(PatchComponentSitesGraph sites) {
+        HashSet<SiteEdge> visited = new HashSet<>();
+        ArrayList<ArrayList<SiteEdge>> paths = new ArrayList<>();
+        Graph graph = sites.getGraph();
+
+        for (Object obj : graph.getAllEdges()) {
+            SiteEdge edge = (SiteEdge) obj;
+            if (visited.contains(edge) || edge.isIgnored) {
+                continue;
+            }
+            paths.add(expandLinearPath(sites, edge, visited));
+        }
+
+        return paths;
+    }
+
+    /**
+     * Expands a starting edge into the maximal non-branching path containing it.
+     *
+     * @param sites the patch component sites graph
+     * @param start the starting edge
+     * @param visited the set of already visited edges
+     * @return the expanded path
+     */
+    private static ArrayList<SiteEdge> expandLinearPath(
+            PatchComponentSitesGraph sites, SiteEdge start, HashSet<SiteEdge> visited) {
+        LinkedList<SiteEdge> path = new LinkedList<>();
+        path.add(start);
+        visited.add(start);
+
+        extendPath(sites, start.getFrom(), start, path, true, visited);
+        extendPath(sites, start.getTo(), start, path, false, visited);
+
+        return new ArrayList<>(path);
+    }
+
+    /**
+     * Extends a path through non-branching nodes from the given node.
+     *
+     * @param sites the patch component sites graph
+     * @param node the node to extend from
+     * @param incoming the edge used to reach the node
+     * @param path the path being built
+     * @param prepend {@code true} to prepend edges, {@code false} to append
+     * @param visited the set of already visited edges
+     */
+    private static void extendPath(
+            PatchComponentSitesGraph sites,
+            SiteNode node,
+            SiteEdge incoming,
+            LinkedList<SiteEdge> path,
+            boolean prepend,
+            HashSet<SiteEdge> visited) {
+        SiteNode current = node;
+        SiteEdge previous = incoming;
+
+        while (sites.isNonBranching(current)) {
+            SiteEdge next = sites.getOtherEdge(current, previous);
+            if (next == null || next.isIgnored || visited.contains(next)) {
+                break;
+            }
+
+            visited.add(next);
+            if (prepend) {
+                path.addFirst(next);
+            } else {
+                path.addLast(next);
+            }
+
+            current = next.getFrom().equals(current) ? next.getTo() : next.getFrom();
+            previous = next;
+        }
+    }
+
+    /**
+     * Scores a path using the given selection criterion.
+     *
+     * @param path the edge path
+     * @param criterion the selection criterion
+     * @return the path score
+     */
+    static double scorePath(ArrayList<SiteEdge> path, SelectionCriterion criterion) {
+        switch (criterion) {
+            case FLOW_RATE:
+                return averageAbsFlow(path);
+            case PRESSURE:
+                return pressureDrop(path);
+            case RADIUS:
+                return averageRadius(path);
+            case THICKNESS:
+                return averageThickness(path);
+            default:
+                return 0;
+        }
+    }
+
+    /**
+     * Calculates the average absolute flow rate along a path.
+     *
+     * @param path the edge path
+     * @return the average absolute flow rate
+     */
+    private static double averageAbsFlow(ArrayList<SiteEdge> path) {
+        double total = 0;
+        for (SiteEdge edge : path) {
+            total += Math.abs(edge.flow);
+        }
+        return total / path.size();
+    }
+
+    /**
+     * Calculates the absolute pressure drop between path endpoints.
+     *
+     * @param path the edge path
+     * @return the absolute pressure drop
+     */
+    private static double pressureDrop(ArrayList<SiteEdge> path) {
+        SiteNode[] endpoints = getPathEndpoints(path);
+        return Math.abs(endpoints[0].getPressure() - endpoints[1].getPressure());
+    }
+
+    /**
+     * Calculates the average radius along a path.
+     *
+     * @param path the edge path
+     * @return the average radius
+     */
+    private static double averageRadius(ArrayList<SiteEdge> path) {
+        double total = 0;
+        for (SiteEdge edge : path) {
+            total += edge.radius;
+        }
+        return total / path.size();
+    }
+
+    /**
+     * Calculates the average wall thickness along a path.
+     *
+     * @param path the edge path
+     * @return the average wall thickness
+     */
+    private static double averageThickness(ArrayList<SiteEdge> path) {
+        double total = 0;
+        for (SiteEdge edge : path) {
+            total += edge.wall;
+        }
+        return total / path.size();
+    }
+
+    /**
+     * Gets the terminal nodes of a linear path.
+     *
+     * @param path the edge path
+     * @return an array containing the start and end nodes
+     */
+    private static SiteNode[] getPathEndpoints(ArrayList<SiteEdge> path) {
+        if (path.size() == 1) {
+            return new SiteNode[] {path.get(0).getFrom(), path.get(0).getTo()};
+        }
+
+        SiteEdge first = path.get(0);
+        SiteEdge second = path.get(1);
+        SiteNode start =
+                first.getFrom().equals(second.getFrom()) || first.getFrom().equals(second.getTo())
+                        ? first.getTo()
+                        : first.getFrom();
+
+        SiteEdge last = path.get(path.size() - 1);
+        SiteEdge previous = path.get(path.size() - 2);
+        SiteNode end =
+                last.getFrom().equals(previous.getFrom()) || last.getFrom().equals(previous.getTo())
+                        ? last.getTo()
+                        : last.getFrom();
+
+        return new SiteNode[] {start, end};
     }
 
     /**
