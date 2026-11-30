@@ -2,23 +2,22 @@ package arcade.patch.env.component;
 
 import java.util.ArrayList;
 import java.util.List;
-
+import sim.engine.Schedule;
+import sim.engine.SimState;
+import sim.util.Bag;
 import arcade.core.env.component.Component;
 import arcade.core.sim.Series;
 import arcade.core.sim.Simulation;
 import arcade.core.util.Graph;
 import arcade.core.util.MiniBox;
 import arcade.patch.env.component.PatchComponentSitesGraph.SiteEdge;
-import static arcade.patch.env.component.PatchComponentSitesGraphUtilities.MAXIMUM_WALL_RADIUS_FRACTION;
-import static arcade.patch.env.component.PatchComponentSitesGraphUtilities.MINIMUM_CAPILLARY_RADIUS;
-import static arcade.patch.env.component.PatchComponentSitesGraphUtilities.MINIMUM_WALL_THICKNESS;
 import arcade.patch.env.location.CoordinateXYZ;
 import arcade.patch.sim.PatchSimulation;
 import arcade.patch.util.GraphEdgeEventLog;
 import arcade.patch.util.PatchEnums.Ordering;
-import sim.engine.Schedule;
-import sim.engine.SimState;
-import sim.util.Bag;
+import static arcade.patch.env.component.PatchComponentSitesGraphUtilities.MAXIMUM_WALL_RADIUS_FRACTION;
+import static arcade.patch.env.component.PatchComponentSitesGraphUtilities.MINIMUM_CAPILLARY_RADIUS;
+import static arcade.patch.env.component.PatchComponentSitesGraphUtilities.MINIMUM_WALL_THICKNESS;
 
 /**
  * Implementation of {@link Component} for remodeling edges.

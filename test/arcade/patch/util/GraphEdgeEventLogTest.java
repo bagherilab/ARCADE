@@ -18,8 +18,7 @@ public class GraphEdgeEventLogTest {
     private static final Edge EDGE_B = new Edge(FROM_B, TO_B);
 
     private static final GraphEdgeEventLog LOG =
-            new GraphEdgeEventLog(
-                    10, GraphEdgeEventLog.EVENT_TYPE_REMOVE, List.of(EDGE_A, EDGE_B));
+            new GraphEdgeEventLog(10, GraphEdgeEventLog.EVENT_TYPE_REMOVE, List.of(EDGE_A, EDGE_B));
 
     @Test
     public void constructor_called_setsAllFields() {
@@ -89,8 +88,7 @@ public class GraphEdgeEventLogTest {
         Edge cd = new Edge(c, d);
         Edge yz = new Edge(y, z);
 
-        List<List<Edge>> components =
-                GraphEdgeEventLog.groupConnected(List.of(ab, bc, cd, yz));
+        List<List<Edge>> components = GraphEdgeEventLog.groupConnected(List.of(ab, bc, cd, yz));
 
         assertEquals(2, components.size());
 
