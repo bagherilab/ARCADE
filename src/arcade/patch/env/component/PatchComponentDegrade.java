@@ -2,9 +2,8 @@ package arcade.patch.env.component;
 
 import java.util.ArrayList;
 import java.util.HashSet;
-import sim.engine.Schedule;
-import sim.engine.SimState;
-import sim.util.Bag;
+import java.util.List;
+
 import arcade.core.agent.cell.Cell;
 import arcade.core.env.component.Component;
 import arcade.core.env.location.Location;
@@ -13,11 +12,16 @@ import arcade.core.sim.Simulation;
 import arcade.core.util.Graph;
 import arcade.core.util.MiniBox;
 import arcade.patch.agent.cell.PatchCellCancer;
+import arcade.patch.env.component.PatchComponentSitesGraph.SiteEdge;
+import static arcade.patch.env.component.PatchComponentSitesGraphUtilities.MINIMUM_WALL_THICKNESS;
 import arcade.patch.env.grid.PatchGrid;
 import arcade.patch.env.location.CoordinateXYZ;
-import static arcade.patch.env.component.PatchComponentSitesGraph.SiteEdge;
-import static arcade.patch.env.component.PatchComponentSitesGraphUtilities.MINIMUM_WALL_THICKNESS;
-import static arcade.patch.util.PatchEnums.Ordering;
+import arcade.patch.sim.PatchSimulation;
+import arcade.patch.util.GraphEdgeEventLog;
+import arcade.patch.util.PatchEnums.Ordering;
+import sim.engine.Schedule;
+import sim.engine.SimState;
+import sim.util.Bag;
 
 /**
  * Implementation of {@link Component} for degrading graph edges.
@@ -86,9 +90,9 @@ public class PatchComponentDegrade implements Component {
 
     @Override
     public void step(SimState state) {
-        Simulation sim = (Simulation) state;
+        PatchSimulation sim = (PatchSimulation) state;
         PatchGrid grid = (PatchGrid) sim.getGrid();
-        boolean removed = false;
+        ArrayList<SiteEdge> removedEdges = new ArrayList<>();
 
         // Iterate through all edges and degrade if there are cancerous cells.
         for (Object edgeObj : new Bag(graph.getAllEdges())) {
@@ -117,7 +121,7 @@ public class PatchComponentDegrade implements Component {
                         graph.removeEdge(edge);
                         edge.getFrom().pressure = Double.NaN;
                         edge.getTo().pressure = Double.NaN;
-                        removed = true;
+                        removedEdges.add(edge);
                     }
 
                     break;
@@ -125,10 +129,16 @@ public class PatchComponentDegrade implements Component {
             }
         }
 
-        // If any edges are removed, update the graph edges that are ignored.
+        // If any edges are removed, log each connected component separately.
         // Otherwise, recalculate calculate stresses.
-        if (removed) {
-            PatchComponentSitesGraphUtilities.updateGraph(graph);
+        if (!removedEdges.isEmpty()) {
+            int timestamp = (int) sim.getSchedule().getTime();
+            for (List<SiteEdge> component : GraphEdgeEventLog.groupConnected(removedEdges)) {
+                GraphEdgeEventLog eventLog =
+                        new GraphEdgeEventLog(
+                                timestamp, GraphEdgeEventLog.EVENT_TYPE_REMOVE, component);
+                sim.logEvent(eventLog.eventDetails());
+            }
         } else {
             PatchComponentSitesGraphUtilities.calculateStresses(graph);
         }

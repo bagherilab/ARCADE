@@ -3,19 +3,20 @@ package arcade.patch.env.component;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.LinkedHashSet;
-import sim.util.Bag;
-import ec.util.MersenneTwisterFast;
+
 import arcade.core.util.Graph;
+import arcade.core.util.Graph.Edge;
 import arcade.core.util.Graph.Strategy;
 import arcade.core.util.Matrix;
 import arcade.core.util.Solver;
-import static arcade.core.util.Graph.Edge;
-import static arcade.patch.env.component.PatchComponentSitesGraph.SiteEdge;
-import static arcade.patch.env.component.PatchComponentSitesGraph.SiteNode;
-import static arcade.patch.env.component.PatchComponentSitesGraphFactory.EdgeCategory;
-import static arcade.patch.env.component.PatchComponentSitesGraphFactory.EdgeLevel;
-import static arcade.patch.env.component.PatchComponentSitesGraphFactory.EdgeType;
-import static arcade.patch.env.component.PatchComponentSitesGraphFactory.Root;
+import arcade.patch.env.component.PatchComponentSitesGraph.SiteEdge;
+import arcade.patch.env.component.PatchComponentSitesGraph.SiteNode;
+import arcade.patch.env.component.PatchComponentSitesGraphFactory.EdgeCategory;
+import arcade.patch.env.component.PatchComponentSitesGraphFactory.EdgeLevel;
+import arcade.patch.env.component.PatchComponentSitesGraphFactory.EdgeType;
+import arcade.patch.env.component.PatchComponentSitesGraphFactory.Root;
+import ec.util.MersenneTwisterFast;
+import sim.util.Bag;
 
 /** Container for utility functions used by {@link PatchComponentSitesGraph}. */
 abstract class PatchComponentSitesGraphUtilities {
