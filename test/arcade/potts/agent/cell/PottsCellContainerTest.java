@@ -306,6 +306,7 @@ public class PottsCellContainerTest {
         assertEquals(cellAge, cell.getAge());
         assertEquals(cellDivisions, cell.getDivisions());
         assertEquals(cellState, cell.getState());
+        cell.getParameters().getDistribution("PARAM");
         assertTrue(cellParameters.compare(cell.getParameters()));
         assertEquals(criticalVolume, cell.getCriticalVolume(), EPSILON);
         assertEquals(criticalHeight, cell.getCriticalHeight(), EPSILON);
@@ -454,6 +455,7 @@ public class PottsCellContainerTest {
         assertEquals(cellAge, cell.getAge());
         assertEquals(cellDivisions, cell.getDivisions());
         assertEquals(cellState, cell.getState());
+        cell.getParameters().getDistribution("PARAM");
         assertTrue(cellParameters.compare(cell.getParameters()));
         assertEquals(criticalVolume, cell.getCriticalVolume(), EPSILON);
         assertEquals(criticalHeight, cell.getCriticalHeight(), EPSILON);
@@ -468,5 +470,31 @@ public class PottsCellContainerTest {
             assertEquals(0, cell.getTargetVolume(region), EPSILON);
             assertEquals(0, cell.getTargetSurface(region), EPSILON);
         }
+    }
+
+    @Test
+    public void convert_unreadDistribution_doesNotDrawRandomNumbers() {
+        PottsLocation location = mock(PottsLocation.class);
+        PottsCellFactory factory = new PottsCellFactory();
+        int cellPop = randomIntBetween(1, 10);
+
+        MiniBox parameters = new MiniBox();
+        parameters.put("CLASS", "");
+        parameters.put("(DISTRIBUTION)" + TAG_SEPARATOR + "UNREAD", "NORMAL");
+        parameters.put("UNREAD_MU", 0);
+        parameters.put("UNREAD_SIGMA", 1);
+        factory.popToParameters.put(cellPop, parameters);
+        factory.popToRegions.put(cellPop, false);
+
+        long seed = randomIntBetween(1, 1000);
+        MersenneTwisterFast randomA = new MersenneTwisterFast(seed);
+        MersenneTwisterFast randomB = new MersenneTwisterFast(seed);
+
+        PottsCellContainer container =
+                new PottsCellContainer(
+                        1, 0, cellPop, 0, 0, State.UNDEFINED, Phase.UNDEFINED, 0, 10, 10);
+        container.convert(factory, location, randomA);
+
+        assertEquals(randomB.nextDouble(), randomA.nextDouble());
     }
 }
