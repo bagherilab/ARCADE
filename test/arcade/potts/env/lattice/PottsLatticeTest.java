@@ -93,6 +93,8 @@ public class PottsLatticeTest {
         }
         parameters.put("diffuser/DIFFUSIVITY", 10.0);
         parameters.put("diffuser/MAX_SUBSTEP", 2.0);
+        parameters.put("diffuser/HALF_SATURATION", 1.0);
+        parameters.put("diffuser/STEADY", 1);
         parameters.put("decayer/DECAY_RATE", 0.3);
         parameters.put("degrader/ENZYME", "MMP");
         parameters.put("degrader/RATE", 0.5);
@@ -274,5 +276,65 @@ public class PottsLatticeTest {
                 assertEquals(expected.getField()[0][i][j], lattice.getField()[0][i][j], EPSILON);
             }
         }
+    }
+
+    // Creates a lattice with no operations and the given ceiling.
+    static PottsLattice makeLatticeWithMaximum(double maximum) {
+        MiniBox parameters = new MiniBox();
+        parameters.put("MAXIMUM", maximum);
+        return new PottsLattice(3, 3, 1, 3.0, 1.0 / 60, parameters);
+    }
+
+    @Test
+    public void constructor_negativeMaximum_throws() {
+        assertThrows(IllegalArgumentException.class, () -> makeLatticeWithMaximum(-1));
+    }
+
+    @Test
+    public void step_withMaximum_capsValuesAboveMaximum() {
+        PottsLattice lattice = makeLatticeWithMaximum(5);
+        lattice.getField()[0][0][0] = 7;
+        lattice.addDelta(List.of(new Voxel(1, 1, 0)), 4.0);
+        lattice.getField()[0][1][1] = 3;
+
+        lattice.step(mock(PottsSimulation.class));
+
+        // 7 is capped; 3 + 4 = 7 from the delta is capped; untouched voxels stay at 0.
+        assertEquals(5, lattice.getField()[0][0][0], EPSILON);
+        assertEquals(5, lattice.getField()[0][1][1], EPSILON);
+        assertEquals(0, lattice.getField()[0][2][2], EPSILON);
+    }
+
+    @Test
+    public void step_withMaximum_leavesValuesBelowMaximum() {
+        PottsLattice lattice = makeLatticeWithMaximum(5);
+        lattice.getField()[0][0][0] = 4.5;
+        lattice.getField()[0][1][1] = 5;
+
+        lattice.step(mock(PottsSimulation.class));
+
+        assertEquals(4.5, lattice.getField()[0][0][0], EPSILON);
+        assertEquals(5, lattice.getField()[0][1][1], EPSILON);
+    }
+
+    @Test
+    public void step_zeroMaximum_doesNotCap() {
+        PottsLattice lattice = makeLatticeWithMaximum(0);
+        lattice.getField()[0][0][0] = 1E9;
+
+        lattice.step(mock(PottsSimulation.class));
+
+        assertEquals(1E9, lattice.getField()[0][0][0], EPSILON);
+    }
+
+    @Test
+    public void addClearance_givenVoxels_accumulatesAndClearsAtStep() {
+        PottsLattice lattice = new PottsLattice(4, 3, 1, 3.0, 0.25, new MiniBox());
+        lattice.addClearance(java.util.List.of(new arcade.potts.env.location.Voxel(1, 2, 0)), 0.5);
+        lattice.addClearance(java.util.List.of(new arcade.potts.env.location.Voxel(1, 2, 0)), 0.25);
+        assertEquals(0.75, lattice.getClearance()[0][1][2], 1E-12);
+        assertEquals(0, lattice.getClearance()[0][0][0], 1E-12);
+        lattice.step(mock(arcade.potts.sim.PottsSimulation.class));
+        assertEquals(0, lattice.getClearance()[0][1][2], 1E-12);
     }
 }

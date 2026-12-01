@@ -142,10 +142,12 @@
 
     <!-- default parameters for layers -->
     <layer id="INITIAL_CONCENTRATION" value="0" units="amount/um^3" description="initial layer concentration" />
+    <layer id="MAXIMUM" value="0" units="amount/um^3" description="physical ceiling on layer values, applied at the end of each lattice step (set well above healthy tissue for ECM); 0 disables the ceiling" />
 
     <!-- diffuser operation parameters -->
     <layer.operation operation="diffuser" id="DIFFUSIVITY" value="0" units="um^2/s" description="diffusivity of molecule" />
     <layer.operation operation="diffuser" id="MAX_SUBSTEP" value="2" units="s" description="maximum diffusion substep" />
+    <layer.operation operation="diffuser" id="DECAY_RATE" value="0" units="1/hour" conversion="DT" description="first-order decay applied inside the diffusion substeps (for fast decay, where a once-per-tick decayer leaves cells sensing the low point of each tick); 0 for none; not with a decayer on the same layer" />
 
     <!-- decayer operation parameters -->
     <layer.operation operation="decayer" id="DECAY_RATE" value="0" units="1/hour" conversion="DT" description="decay rate of molecule" />
@@ -153,4 +155,6 @@
     <!-- degrader operation parameters -->
     <layer.operation operation="degrader" id="ENZYME" value="NONE" description="layer id of degrading enzyme" />
     <layer.operation operation="degrader" id="RATE" value="0" units="1/(concentration.hour)" conversion="DT" description="enzyme-dependent degradation rate" />
+    <layer.operation operation="degrader" id="PROTECTED" value="NONE" description="layer id of the protected part of each voxel (mature, crosslinked collagen); NONE for no protection" />
+    <layer.operation operation="degrader" id="PROTECTED_RATE" value="0" units="1/(concentration.hour)" conversion="DT" description="degradation rate of the protected part (used only with PROTECTED)" />
 </parameters>
