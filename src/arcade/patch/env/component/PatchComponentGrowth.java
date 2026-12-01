@@ -36,7 +36,6 @@ import static arcade.patch.env.component.PatchComponentSitesGraphUtilities.calcu
 import static arcade.patch.env.component.PatchComponentSitesGraphUtilities.calculateThickness;
 import static arcade.patch.env.component.PatchComponentSitesGraphUtilities.getPath;
 import static arcade.patch.env.component.PatchComponentSitesGraphUtilities.path;
-import static arcade.patch.util.PatchEnums.Ordering;
 
 /**
  * Implementation of {@link Component} for adding graph edges and resolving mass balances.
@@ -116,9 +115,6 @@ public class PatchComponentGrowth implements Component {
     /** Lattice containing vegf concentration. */
     private Lattice vegfLattice;
 
-    // * Maximum life of angiogenic sprout */
-    private double sproutLife;
-
     /** Direction of migration. */
     private MigrationDirection walkType;
 
@@ -186,7 +182,6 @@ public class PatchComponentGrowth implements Component {
         walkType = MigrationDirection.valueOf(parameters.get("WALK_TYPE"));
         maxLength = parameters.getDouble("MAX_LENGTH");
         calculationStrategy = Calculation.valueOf(parameters.get("CALCULATION_STRATEGY"));
-        sproutLife = migrationRate * 5;
     }
 
     @Override
@@ -279,9 +274,28 @@ public class PatchComponentGrowth implements Component {
             if (checkNodeSkipStatus(node)) {
                 continue;
             }
-            Boolean validSproutDir = setSproutDirection(random, node);
-            if (validSproutDir) {
+
+            EnumMap<EdgeDirection, ArrayList<Double>> vegfMap =
+                    buildDirectionalSpanMap(vegfLattice, node);
+
+            if (averageDirectionalMap(vegfMap) > vegfThreshold) {
+                Bag in = graph.getEdgesIn(node);
+                Bag out = graph.getEdgesOut(node);
+                SiteEdge inEdge = (SiteEdge) in.get(0);
+                vegfMap.remove(sites.graphFactory.getOppositeDirection(inEdge, DEFAULT_EDGE_LEVEL));
+
+                SiteEdge outEdge = (SiteEdge) out.get(0);
+                vegfMap.remove(sites.graphFactory.getDirection(outEdge, DEFAULT_EDGE_LEVEL));
+
+                if (vegfMap.isEmpty()) {
+                    continue;
+                }
+
                 angiogenicNodeMap.put(node, new ArrayList<>());
+
+                EnumMap<EdgeDirection, Double> vegfAverages = getDirectionalAverages(vegfMap);
+
+                node.sproutDir = performWalk(random, node, vegfAverages);
             }
         }
 
@@ -400,31 +414,6 @@ public class PatchComponentGrowth implements Component {
         keyNodesToRemove.clear();
     }
 
-    private boolean setSproutDirection(MersenneTwisterFast random, SiteNode node) {
-        EnumMap<EdgeDirection, ArrayList<Double>> vegfMap =
-                buildDirectionalSpanMap(vegfLattice, node);
-
-        if (averageDirectionalMap(vegfMap) > vegfThreshold) {
-            Bag in = graph.getEdgesIn(node);
-            Bag out = graph.getEdgesOut(node);
-            SiteEdge inEdge = (SiteEdge) in.get(0);
-            vegfMap.remove(sites.graphFactory.getOppositeDirection(inEdge, DEFAULT_EDGE_LEVEL));
-
-            SiteEdge outEdge = (SiteEdge) out.get(0);
-            vegfMap.remove(sites.graphFactory.getDirection(outEdge, DEFAULT_EDGE_LEVEL));
-
-            if (vegfMap.isEmpty()) {
-                return false;
-            }
-
-            EnumMap<EdgeDirection, Double> vegfAverages = getDirectionalAverages(vegfMap);
-
-            node.sproutDir = performWalk(random, node, vegfAverages);
-            return true;
-        }
-        return false;
-    }
-
     private SiteNode validateNodeObject(SiteNode node) {
         // Connecting sprout to existing node
         if (node.pressure == 0.0) {
@@ -465,29 +454,39 @@ public class PatchComponentGrowth implements Component {
             ArrayList<SiteEdge> edgeList = angiogenicNodeMap.get(sprout);
             SiteNode tipNode;
             SiteEdge newEdge;
-            Boolean validSproutDir = false;
 
             if (!edgeList.isEmpty()) {
                 tipNode = edgeList.get(edgeList.size() - 1).getTo();
-                validSproutDir = setSproutDirection(random, tipNode);
+
+                EnumMap<EdgeDirection, ArrayList<Double>> vegfMap =
+                        buildDirectionalSpanMap(vegfLattice, tipNode);
+                if (averageDirectionalMap(vegfMap) > vegfThreshold) {
+                    SiteEdge tipEdge = edgeList.get(edgeList.size() - 1);
+                    vegfMap.remove(
+                            sites.graphFactory.getOppositeDirection(tipEdge, DEFAULT_EDGE_LEVEL));
+
+                    if (vegfMap.isEmpty()) {
+                        continue;
+                    }
+
+                    EnumMap<EdgeDirection, Double> vegfAverages = getDirectionalAverages(vegfMap);
+
+                    tipNode.sproutDir = performWalk(random, tipNode, vegfAverages);
+                }
             } else {
                 tipNode = sprout;
-                validSproutDir = true;
             }
 
             if (tick - tipNode.lastUpdate < migrationRate) {
                 continue;
             }
 
-            if (validSproutDir) {
-                newEdge = createNewEdge(tipNode.sproutDir, tipNode);
-            } else {
+            if (tipNode.sproutDir == null || tipNode.sproutDir == EdgeDirection.UNDEFINED) {
                 continue;
             }
+            newEdge = createNewEdge(tipNode.sproutDir, tipNode);
 
-            if (edgeList.size() == maxEdges
-                    || newEdge == null
-                    || tick - tipNode.lastUpdate > sproutLife) {
+            if (edgeList.size() == maxEdges || newEdge == null) {
                 keyNodesToRemove.add(sprout);
             } else {
                 edgeList.add(newEdge);
