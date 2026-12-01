@@ -78,7 +78,7 @@ _Specifies a population that secretes GF at 1000 per hour into the voxels around
 The `DEPOSITION` process deposits matrix into the layer named by its version.
 The `ECM` version deposits into the `ECM` layer when the cell is activated by growth factor.
 Each tick, a quiescent or proliferative cell whose mean `GF` is above `GF_THRESHOLD` adds `RATE` × dt to the `ECM` layer.
-If `ECM_LIMIT` is above 0, the cell deposits only while the mean `ECM` over the cell is below it, so fibroblasts stop laying down matrix where it is already dense; 0 means no limit.
+If `ECM_LIMIT` is above 0, the cell deposits only while the mean `ECM` over the cell is below it, so fibroblasts stop laying down matrix where it is already dense. 0 means no limit.
 The amount is spread evenly over the voxels of the cell, and is added to the layer at the next lattice step.
 Senescent, apoptotic, necrotic, and autotic cells do not deposit through this process; ECM in the SASP uses the senescence secretion rates.
 The `GF` and `ECM` layers are required when `RATE` is above 0.
@@ -189,7 +189,7 @@ To start a cell in late senescence, load it from a `.CELLS` file with `"state": 
 
 ### Macrophage phenotype
 
-If `INF_POLARIZATION` is above 0, a macrophage switches phenotype each tick, following Chandrasegaran et al. (2025).
+If `INF_POLARIZATION` is above 0, a macrophage switches phenotype each tick.
 When the mean INF over the cell is above `INF_POLARIZATION`, it is M1 and its secretion rate into each layer is set to `M1_RATE_[LAYER]`; otherwise it is M2 and the rates are set to `M2_RATE_[LAYER]`.
 The switch has no memory, and a layer missing from the setup reads as 0 INF (M2).
 The switch needs the `SECRETION` process, or the simulation fails when the cell is created.
