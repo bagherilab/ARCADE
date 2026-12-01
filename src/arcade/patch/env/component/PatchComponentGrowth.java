@@ -609,12 +609,18 @@ public class PatchComponentGrowth implements Component {
     /**
      * Creates a temporary version of the graph that contains all the proposed edges from the
      * angiogenic node map.
+     *
+     * <p>Edges that already exist in the graph (same endpoints) are skipped so temporary add/remove
+     * cannot collide with permanent vessel edges via {@link SiteEdge#equals}.
      */
     private void addTemporaryEdges() {
         for (Map.Entry<SiteNode, ArrayList<SiteEdge>> entry : angiogenicNodeMap.entrySet()) {
-            ArrayList<SiteEdge> edgeList = entry.getValue();
-            tempEdges.addAll(edgeList);
-            addEdgeList(edgeList);
+            for (SiteEdge edge : entry.getValue()) {
+                if (!graph.contains(edge)) {
+                    graph.addEdge(edge);
+                    tempEdges.add(edge);
+                }
+            }
         }
     }
 
@@ -1353,11 +1359,15 @@ public class PatchComponentGrowth implements Component {
     /**
      * Private helper function for adding an edge list to the graph.
      *
+     * <p>Skips edges that already exist (same endpoints) so duplicates are never inserted.
+     *
      * @param list {@link ArrayList} of {@link SiteEdge}s to add to the graph
      */
     private void addEdgeList(ArrayList<SiteEdge> list) {
         for (SiteEdge edge : list) {
-            graph.addEdge(edge);
+            if (!graph.contains(edge)) {
+                graph.addEdge(edge);
+            }
         }
     }
 
@@ -1387,6 +1397,9 @@ public class PatchComponentGrowth implements Component {
                 }
 
                 edge = new SiteEdge(node, existing, DEFAULT_EDGE_TYPE, DEFAULT_EDGE_LEVEL);
+                if (graph.contains(edge)) {
+                    return null;
+                }
                 edge.isAnastomotic = true;
                 return edge;
             }
