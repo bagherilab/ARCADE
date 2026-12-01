@@ -11,11 +11,14 @@ import org.junit.jupiter.api.Test;
 import sim.engine.Schedule;
 import sim.util.Bag;
 import ec.util.MersenneTwisterFast;
-import arcade.core.agent.cell.*;
+import arcade.core.agent.cell.Cell;
+import arcade.core.agent.cell.CellContainer;
 import arcade.core.env.grid.Grid;
-import arcade.core.env.location.*;
+import arcade.core.env.location.Location;
+import arcade.core.env.location.LocationContainer;
 import arcade.core.sim.Series;
-import arcade.core.sim.output.*;
+import arcade.core.sim.output.OutputLoader;
+import arcade.core.sim.output.OutputSaver;
 import arcade.core.util.MiniBox;
 import arcade.potts.agent.cell.PottsCell;
 import arcade.potts.agent.cell.PottsCellContainer;
@@ -26,13 +29,31 @@ import arcade.potts.env.location.PottsLocationContainer;
 import arcade.potts.env.location.PottsLocationFactory;
 import arcade.potts.env.location.Voxel;
 import arcade.potts.sim.hamiltonian.ChemotaxisHamiltonian;
-import static org.junit.jupiter.api.Assertions.*;
-import static org.mockito.Mockito.*;
-import static arcade.core.ARCADETestUtilities.*;
+import arcade.potts.sim.hamiltonian.MatrixHamiltonian;
+import arcade.potts.util.PottsEnums.Ordering;
+import arcade.potts.util.PottsEnums.Term;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.anyBoolean;
+import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.CALLS_REAL_METHODS;
+import static org.mockito.Mockito.doAnswer;
+import static org.mockito.Mockito.doNothing;
+import static org.mockito.Mockito.doReturn;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.spy;
+import static org.mockito.Mockito.verify;
+import static arcade.core.ARCADETestUtilities.randomDoubleBetween;
+import static arcade.core.ARCADETestUtilities.randomIntBetween;
+import static arcade.core.ARCADETestUtilities.randomSeed;
 import static arcade.core.sim.Series.SEED_OFFSET;
 import static arcade.potts.sim.PottsSeries.TARGET_SEPARATOR;
-import static arcade.potts.util.PottsEnums.Ordering;
-import static arcade.potts.util.PottsEnums.Term;
 
 public class PottsSimulationTest {
     static final long RANDOM_SEED = randomSeed();
@@ -451,6 +472,23 @@ public class PottsSimulationTest {
         sim.setupEnvironment();
 
         verify(chemotaxis).setLattices(sim.lattices);
+    }
+
+    @Test
+    public void setupEnvironment_withMatrix_setsLattices() {
+        Series series = createSeries(new int[0], new String[0]);
+        MiniBox layer = new MiniBox();
+        layer.put("INITIAL_CONCENTRATION", 0);
+        series.layers = new HashMap<>();
+        series.layers.put("ECM", layer);
+        PottsSimulationMock sim = new PottsSimulationMock(RANDOM_SEED, series);
+        sim.potts = mock(Potts.class);
+        MatrixHamiltonian matrix = mock(MatrixHamiltonian.class);
+        doReturn(matrix).when(sim.potts).getHamiltonian(Term.MATRIX);
+
+        sim.setupEnvironment();
+
+        verify(matrix).setLattices(sim.lattices);
     }
 
     @Test

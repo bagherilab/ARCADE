@@ -29,8 +29,9 @@ import arcade.potts.env.lattice.PottsLatticeFactory;
 import arcade.potts.env.location.PottsLocationFactory;
 import arcade.potts.sim.hamiltonian.ChemotaxisHamiltonian;
 import arcade.potts.sim.hamiltonian.Hamiltonian;
-import static arcade.potts.util.PottsEnums.Ordering;
-import static arcade.potts.util.PottsEnums.Term;
+import arcade.potts.sim.hamiltonian.MatrixHamiltonian;
+import arcade.potts.util.PottsEnums.Ordering;
+import arcade.potts.util.PottsEnums.Term;
 
 /** Abstract implementation for potts {@link Simulation} instances. */
 public abstract class PottsSimulation extends SimState implements Simulation {
@@ -311,6 +312,12 @@ public abstract class PottsSimulation extends SimState implements Simulation {
         Hamiltonian chemotaxis = potts.getHamiltonian(Term.CHEMOTAXIS);
         if (chemotaxis != null) {
             ((ChemotaxisHamiltonian) chemotaxis).setLattices(lattices);
+        }
+
+        // Pass lattices to the matrix resistance term, if it is used.
+        Hamiltonian matrix = potts.getHamiltonian(Term.MATRIX);
+        if (matrix != null) {
+            ((MatrixHamiltonian) matrix).setLattices(lattices);
         }
     }
 
