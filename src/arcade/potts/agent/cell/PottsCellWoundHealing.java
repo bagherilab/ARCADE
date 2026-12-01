@@ -12,16 +12,19 @@ import arcade.core.env.location.Location;
 import arcade.core.sim.Simulation;
 import arcade.core.util.GrabBag;
 import arcade.core.util.Parameters;
+import arcade.potts.agent.module.PottsModule;
 import arcade.potts.agent.module.PottsModuleApoptosisSimple;
-import arcade.potts.agent.module.PottsModuleAutosis;
-import arcade.potts.agent.module.PottsModuleNecrosis;
 import arcade.potts.agent.module.PottsModuleProliferationWoundHealing;
 import arcade.potts.agent.module.PottsModuleQuiescence;
 import arcade.potts.agent.module.PottsModuleSenescence;
+import arcade.potts.agent.process.PottsProcessSecretion;
+import arcade.potts.env.lattice.PottsLattice;
 import arcade.potts.env.location.PottsLocation;
 import arcade.potts.env.location.Voxel;
 import arcade.potts.sim.Potts;
 import arcade.potts.sim.PottsSimulation;
+import static arcade.potts.util.PottsEnums.Domain;
+import static arcade.potts.util.PottsEnums.Phase;
 import static arcade.potts.util.PottsEnums.Region;
 import static arcade.potts.util.PottsEnums.State;
 
@@ -36,13 +39,44 @@ import static arcade.potts.util.PottsEnums.State;
  * true. Proliferative cells return to the quiescent state if it becomes false during G1 (see {@link
  * PottsModuleProliferationWoundHealing}). Senescent cells use {@link PottsModuleSenescence}.
  *
- * <p>Wound healing cells can become senescent through bystander routes: on contact with a senescent
- * cell ({@code BYSTANDER_CONTACT}) or when the mean INF over the cell is above {@code
- * INF_BYSTANDER} ({@code BYSTANDER_PARACRINE}).
+ * <p>Quiescent cells die (become apoptotic) with probability {@code BASAL_DEATH} each tick, before
+ * the rules are applied. Proliferative cells die through the basal apoptosis of the proliferation
+ * module, and senescent cells through clearance. Apoptotic cells secrete nothing: all secretion
+ * rates are set to 0 when a cell becomes apoptotic.
+ *
+ * <p>Wound healing cells can become senescent through bystander routes: on contact with an
+ * early-phase senescent cell ({@code BYSTANDER_CONTACT}) or when the mean INF over the cell is
+ * above {@code INF_BYSTANDER} ({@code BYSTANDER_PARACRINE}). Contact induction is NOTCH1–JAG1
+ * juxtacrine signalling, active only while cells enter senescence (Hoare et al. 2016; Teo et al.
+ * 2019), so late-phase senescent cells act only through the paracrine route.
+ *
+ * <p>If {@code GF_UPTAKE} is above 0, quiescent and proliferative cells take up GF: each tick,
+ * after the rules, the cell adds a first-order clearance at this rate to the voxels it occupies
+ * (receptor-mediated endocytosis by target cells; Zhou et al. 2018, Adler et al. 2020). The GF
+ * diffuser applies it inside its substeps, so clearance grows with the number of cells. Senescent
+ * and apoptotic cells take up nothing.
  */
 public abstract class PottsCellWoundHealing extends PottsCell {
+    /**
+     * Layer of signals from injured tissue (the wound and its cut edge). Its decay is clearance of
+     * the signal, not repair of the tissue.
+     */
+    static final String INJURY_SIGNAL_LAYER = "INJURY_SIGNAL";
+
+    /**
+     * Layer of provisional wound matrix (fibrin clot and fibronectin) that fills a wound before
+     * collagen ({@code ECM}) replaces it.
+     */
+    static final String WOUND_MATRIX_LAYER = "WOUND_MATRIX";
+
     /** Minimum free fraction of the boundary for proliferation. */
     final double contactFreeFraction;
+
+    /** ECM at or above which an empty boundary voxel is not free, or 0 for no limit. */
+    final double contactEcmMax;
+
+    /** ECM + wound matrix below which an empty boundary voxel is not free, or 0 for no limit. */
+    final double contactMatrixMin;
 
     /** Probability of spontaneous senescence (per tick). */
     final double spontaneousSenescence;
@@ -56,6 +90,15 @@ public abstract class PottsCellWoundHealing extends PottsCell {
     /** Threshold on mean INF for paracrine senescence. */
     final double infBystander;
 
+    /** Probability of basal death for quiescent cells (per tick). */
+    final double basalDeath;
+
+    /** Layer taken up by {@code GF_UPTAKE}. */
+    static final String GF_LAYER = "GF";
+
+    /** First-order GF uptake rate (per tick), or 0 for none. */
+    final double gfUptake;
+
     /** Boundary voxels for the current step, or {@code null} if not yet computed. */
     private List<Voxel> boundaryVoxels;
 
@@ -66,10 +109,16 @@ public abstract class PottsCellWoundHealing extends PottsCell {
      *
      * <ul>
      *   <li>{@code CONTACT_FREE_FRACTION} = minimum free fraction of the boundary for proliferation
+     *   <li>{@code CONTACT_ECM_MAX} = ECM at or above which an empty voxel is not free (0 for no
+     *       limit)
+     *   <li>{@code CONTACT_MATRIX_MIN} = ECM + wound matrix below which an empty voxel is not free
+     *       (0 for no limit)
      *   <li>{@code SPONTANEOUS_SENESCENCE} = probability of spontaneous senescence
      *   <li>{@code BYSTANDER_CONTACT} = probability of senescence on contact with a senescent cell
      *   <li>{@code BYSTANDER_PARACRINE} = probability of senescence when INF is above threshold
      *   <li>{@code INF_BYSTANDER} = threshold on mean INF for paracrine senescence
+     *   <li>{@code BASAL_DEATH} = probability of basal death for quiescent cells
+     *   <li>{@code GF_UPTAKE} = first-order GF uptake rate in occupied voxels (0 for none)
      * </ul>
      *
      * @param container the cell container
@@ -81,10 +130,53 @@ public abstract class PottsCellWoundHealing extends PottsCell {
             PottsCellContainer container, Location location, Parameters parameters, GrabBag links) {
         super(container, location, parameters, links);
         contactFreeFraction = parameters.getDouble("CONTACT_FREE_FRACTION");
+        contactEcmMax = parameters.getDouble("CONTACT_ECM_MAX");
+        contactMatrixMin = parameters.getDouble("CONTACT_MATRIX_MIN");
+        if (!(contactEcmMax >= 0)) {
+            throw new IllegalArgumentException("CONTACT_ECM_MAX must be >= 0");
+        }
+        if (!(contactMatrixMin >= 0)) {
+            throw new IllegalArgumentException("CONTACT_MATRIX_MIN must be >= 0");
+        }
+        if (contactEcmMax > 0 && contactMatrixMin >= contactEcmMax) {
+            throw new IllegalArgumentException("CONTACT_MATRIX_MIN must be below CONTACT_ECM_MAX");
+        }
         spontaneousSenescence = parameters.getDouble("SPONTANEOUS_SENESCENCE");
         bystanderContact = parameters.getDouble("BYSTANDER_CONTACT");
         bystanderParacrine = parameters.getDouble("BYSTANDER_PARACRINE");
         infBystander = parameters.getDouble("INF_BYSTANDER");
+        basalDeath = parameters.getDouble("BASAL_DEATH");
+        if (!(basalDeath >= 0)) {
+            throw new IllegalArgumentException("BASAL_DEATH must be >= 0");
+        }
+        gfUptake = parameters.getDouble("GF_UPTAKE");
+        if (!(gfUptake >= 0)) {
+            throw new IllegalArgumentException("GF_UPTAKE must be >= 0");
+        }
+    }
+
+    /**
+     * Adds the GF uptake of the cell to the GF lattice for the current tick.
+     *
+     * <p>Only quiescent and proliferative cells take up GF. The rate per tick is converted to a
+     * rate per second for the diffuser.
+     *
+     * @param sim the simulation instance
+     */
+    void addGfUptake(Simulation sim) {
+        if (gfUptake == 0) {
+            return;
+        }
+        State state = (State) getState();
+        if (state != State.QUIESCENT && state != State.PROLIFERATIVE) {
+            return;
+        }
+        PottsLattice lattice = (PottsLattice) sim.getLattice(GF_LAYER);
+        if (lattice == null) {
+            throw new IllegalStateException("GF_UPTAKE requires layer [ " + GF_LAYER + " ]");
+        }
+        List<Voxel> voxels = ((PottsLocation) getLocation()).getVoxels();
+        lattice.addClearance(voxels, gfUptake / (lattice.getDt() * 3600.0));
     }
 
     /**
@@ -94,6 +186,22 @@ public abstract class PottsCellWoundHealing extends PottsCell {
      * @return {@code true} if the cell can proliferate, {@code false} otherwise
      */
     public abstract boolean canProliferate(Simulation sim);
+
+    /**
+     * Checks for basal death, and makes the cell apoptotic if it dies.
+     *
+     * <p>A random draw is only made if {@code BASAL_DEATH} is above 0.
+     *
+     * @param random the random number generator
+     * @return {@code true} if the cell dies, {@code false} otherwise
+     */
+    boolean checkBasalDeath(MersenneTwisterFast random) {
+        if (basalDeath > 0 && random.nextDouble() < basalDeath) {
+            setState(State.APOPTOTIC);
+            return true;
+        }
+        return false;
+    }
 
     /**
      * Applies the rules for the cell type.
@@ -114,13 +222,22 @@ public abstract class PottsCellWoundHealing extends PottsCell {
         // Increase age of cell.
         age++;
 
-        // Apply rules for the cell type to quiescent and proliferative cells.
+        // Check basal death for quiescent cells. Proliferative cells die through the proliferation
+        // module's basal apoptosis, and senescent cells through clearance.
         State state = (State) getState();
+        if (state == State.QUIESCENT && checkBasalDeath(simstate.random)) {
+            state = State.APOPTOTIC;
+        }
+
+        // Apply rules for the cell type to quiescent and proliferative cells.
         if (state == State.QUIESCENT || state == State.PROLIFERATIVE) {
             if (!stepRules(simstate.random, sim)) {
                 return;
             }
         }
+
+        // Take up GF (after the rules, so a cell that has just become senescent does not).
+        addGfUptake(sim);
 
         // Step processes.
         for (Process process : processes.values()) {
@@ -167,17 +284,26 @@ public abstract class PottsCellWoundHealing extends PottsCell {
                 break;
             case APOPTOTIC:
                 module = new PottsModuleApoptosisSimple(this);
-                break;
-            case NECROTIC:
-                module = new PottsModuleNecrosis(this);
-                break;
-            case AUTOTIC:
-                module = new PottsModuleAutosis(this);
+                stopSecretion();
                 break;
             default:
-                // State must be one of the above cases.
-                module = null;
-                break;
+                throw new IllegalArgumentException(
+                        "wound healing cells do not support state [ " + newState + " ]");
+        }
+    }
+
+    /**
+     * Sets every secretion rate to 0.
+     *
+     * <p>Apoptotic cells secrete nothing: without this, a senescent cell keeps its last SASP rates
+     * and a macrophage its phenotype rates until it is removed.
+     */
+    void stopSecretion() {
+        if (!(getProcess(Domain.SECRETION) instanceof PottsProcessSecretion secretion)) {
+            return;
+        }
+        for (String layer : secretion.getLayers()) {
+            secretion.setRate(layer, 0);
         }
     }
 
@@ -208,7 +334,7 @@ public abstract class PottsCellWoundHealing extends PottsCell {
      */
     boolean checkBystanderSenescence(MersenneTwisterFast random, Simulation sim) {
         if (bystanderContact > 0
-                && touchesSenescent(sim)
+                && touchesEarlySenescent(sim)
                 && random.nextDouble() < bystanderContact) {
             setState(State.SENESCENT);
             return true;
@@ -263,7 +389,13 @@ public abstract class PottsCellWoundHealing extends PottsCell {
     }
 
     /**
-     * Gets the fraction of boundary voxels that are empty and inside the domain.
+     * Gets the fraction of boundary voxels that are free: empty, inside the domain, and with matrix
+     * in range.
+     *
+     * <p>If {@code CONTACT_ECM_MAX} is above 0, an empty voxel with ECM at or above it is not free
+     * (dense collagen leaves no room to grow). If {@code CONTACT_MATRIX_MIN} is above 0, an empty
+     * voxel with ECM + wound matrix below it is not free (nothing to attach to). Missing layers
+     * read 0.
      *
      * @param sim the simulation instance
      * @return the free fraction, or 0 if the cell has no boundary voxels
@@ -274,7 +406,31 @@ public abstract class PottsCellWoundHealing extends PottsCell {
         if (boundary.isEmpty()) {
             return 0;
         }
-        return (double) PottsLocation.getFreeVoxels(ids, boundary).size() / boundary.size();
+        List<Voxel> free = PottsLocation.getFreeVoxels(ids, boundary);
+        if (contactEcmMax > 0 || contactMatrixMin > 0) {
+            double[][][] ecm = getField(sim, "ECM");
+            double[][][] matrix = getField(sim, WOUND_MATRIX_LAYER);
+            free.removeIf(
+                    v -> {
+                        double e = ecm == null ? 0 : ecm[v.z][v.x][v.y];
+                        double m = matrix == null ? 0 : matrix[v.z][v.x][v.y];
+                        return (contactEcmMax > 0 && e >= contactEcmMax)
+                                || (contactMatrixMin > 0 && e + m < contactMatrixMin);
+                    });
+        }
+        return (double) free.size() / boundary.size();
+    }
+
+    /**
+     * Gets the field of a layer.
+     *
+     * @param sim the simulation instance
+     * @param layer the layer id
+     * @return the field, or {@code null} if the layer does not exist
+     */
+    static double[][][] getField(Simulation sim, String layer) {
+        Lattice lattice = sim.getLattice(layer);
+        return lattice == null ? null : lattice.getField();
     }
 
     /**
@@ -294,16 +450,24 @@ public abstract class PottsCellWoundHealing extends PottsCell {
     }
 
     /**
-     * Checks if the cell touches a senescent cell.
+     * Checks if the cell touches an early-phase senescent cell.
+     *
+     * <p>Only early-phase senescent cells induce senescence on contact: contact induction is
+     * NOTCH1–JAG1 juxtacrine signalling, active only while cells enter senescence (Hoare et al.
+     * 2016; Teo et al. 2019). Late-phase cells act through the paracrine route instead.
      *
      * @param sim the simulation instance
-     * @return {@code true} if a boundary voxel belongs to a senescent cell, {@code false} otherwise
+     * @return {@code true} if a boundary voxel belongs to an early-phase senescent cell, {@code
+     *     false} otherwise
      */
-    boolean touchesSenescent(Simulation sim) {
+    boolean touchesEarlySenescent(Simulation sim) {
         Potts potts = ((PottsSimulation) sim).getPotts();
         for (Voxel v : getBoundaryVoxels(potts.ids)) {
             PottsCell neighbor = potts.getCell(potts.ids[v.z][v.x][v.y]);
-            if (neighbor != null && neighbor.getState() == State.SENESCENT) {
+            if (neighbor != null
+                    && neighbor.getState() == State.SENESCENT
+                    && neighbor.getModule() instanceof PottsModule module
+                    && module.getPhase() == Phase.SENESCENT_EARLY) {
                 return true;
             }
         }

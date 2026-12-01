@@ -59,19 +59,36 @@
 
     <!-- wound healing cell parameters (fibroblast, myofibroblast, and macrophage classes) -->
     <population id="CONTACT_FREE_FRACTION" value="0" description="minimum fraction of boundary voxels that must be free to proliferate; 0 disables contact inhibition" />
+    <population id="CONTACT_ECM_MAX" value="0" units="concentration" description="ECM at or above which an empty boundary voxel does not count as free for contact inhibition (dense collagen); 0 for no limit" />
+    <population id="CONTACT_MATRIX_MIN" value="0" units="concentration" description="ECM + WOUND_MATRIX below which an empty boundary voxel does not count as free for contact inhibition (nothing to attach to); 0 for no limit" />
     <population id="SPONTANEOUS_SENESCENCE" value="0" units="1/hour" conversion="DT" description="probability of spontaneous senescence" />
-    <population id="BYSTANDER_CONTACT" value="0" units="1/hour" conversion="DT" description="probability of senescence on contact with a senescent cell" />
+    <population id="BYSTANDER_CONTACT" value="0" units="1/hour" conversion="DT" description="probability of senescence on contact with an early-phase senescent cell" />
     <population id="BYSTANDER_PARACRINE" value="0" units="1/hour" conversion="DT" description="probability of senescence when mean INF is above INF_BYSTANDER" />
     <population id="INF_BYSTANDER" value="1000" units="concentration" description="threshold on mean INF for paracrine senescence" />
-    <population id="PDGF_PROLIFERATION" value="0.1" units="concentration" description="threshold on mean PDGF for fibroblast and myofibroblast proliferation" />
-    <population id="PDGF_DIFFERENTIATION" value="0.1" units="concentration" description="threshold on mean PDGF for fibroblast differentiation" />
+    <population id="INF_POLARIZATION" value="0" units="concentration" description="threshold on mean INF above which a macrophage is M1 (secretes M1_RATE_[LAYER]), otherwise M2 (M2_RATE_[LAYER]); 0 disables the switch" />
+    <population id="INJURY_ACTIVATION" value="0" units="concentration" description="threshold on mean INJURY_SIGNAL (signals from injured tissue; its decay is signal clearance, not tissue repair) for macrophages to take the M2 phenotype; below it (and not M1) they rest and secrete nothing; 0 means no gate; needs INF_POLARIZATION above 0" />
+    <population id="M1_RATE" value="0" units="amount/hour" conversion="DT" description="macrophage secretion rate into each layer in the M1 phenotype (copied to M1_RATE_[LAYER])" />
+    <population id="M2_RATE" value="0" units="amount/hour" conversion="DT" description="macrophage secretion rate into each layer in the M2 phenotype (copied to M2_RATE_[LAYER])" />
+    <population id="BASAL_DEATH" value="0" units="1/hour" conversion="DT" description="probability that a quiescent wound healing cell becomes apoptotic (fibroblast and macrophage turnover); proliferative cells use proliferation/BASAL_APOPTOSIS_RATE" />
+    <population id="GF_UPTAKE" value="0" units="1/hour" conversion="DT" description="first-order GF uptake rate in the voxels occupied by a quiescent or proliferative wound healing cell (receptor-mediated endocytosis), applied by the time-stepping GF diffuser; 0 means none" />
+    <population id="GF_PROLIFERATION" value="0.1" units="concentration" description="threshold on mean GF (growth factor) for fibroblast and myofibroblast proliferation" />
+    <population id="GF_DIFFERENTIATION" value="0.1" units="concentration" description="threshold on mean GF for fibroblast differentiation" />
     <population id="ECM_DIFFERENTIATION" value="0.5" units="concentration" description="threshold on mean ECM for fibroblast differentiation" />
+    <population id="WOUND_MATRIX_PROLIFERATION" value="0" units="concentration" description="threshold on mean WOUND_MATRIX (provisional fibrin/fibronectin matrix) for fibroblast and myofibroblast proliferation, so cells divide on the wound's provisional matrix rather than in intact dermis; a proliferative cell needs at least half of it; 0 means no gate" />
+    <population id="REPOPULATION_DENSITY" value="0" units="1/um^2" conversion="DS^2" description="local cell density below which a fibroblast in new tissue (mean MATURE_ECM below 0.5) may proliferate after the wound matrix is gone, so the wound refills to normal density; needs WOUND_MATRIX_PROLIFERATION and the MATURE_ECM layer; 0 means off" />
+    <population id="REPOPULATION_RADIUS" value="100" units="um" conversion="DS^-1" description="radius around the cell centroid for the local density in REPOPULATION_DENSITY" />
+    <population id="WOUND_MATRIX_DIFFERENTIATION" value="0" units="concentration" description="threshold on mean WOUND_MATRIX (provisional fibrin/fibronectin matrix) for fibroblast differentiation, so myofibroblasts form only where there is wound matrix; 0 means no gate" />
     <population id="DIFFERENTIATION_RATE" value="0.2" units="1/hour" conversion="DT" description="probability of fibroblast differentiation above thresholds" />
     <population id="DIFFERENTIATION_TARGET" value="NONE" description="population id fibroblasts differentiate into, or NONE" />
     <population id="INF_APOPTOSIS" value="5" units="concentration" description="threshold on mean INF for myofibroblast apoptosis" />
     <population id="MATURATION" value="72" units="hours" conversion="DT^-1" description="mean time to myofibroblast maturation" />
     <population id="ECM_TENSION" value="0.2" units="concentration" description="threshold on mean ECM below which mature myofibroblasts become apoptotic" />
+    <population id="TENSION_APOPTOSIS" value="0" units="1/hour" conversion="DT" description="probability that a mature myofibroblast with mean ECM below ECM_TENSION becomes apoptotic; 0 means at once (no random draw)" />
+    <population id="GF_SURVIVAL" value="0" units="concentration" description="threshold on mean GF below which a mature myofibroblast becomes apoptotic (growth-factor withdrawal at the end of repair); 0 disables the check" />
+    <population id="GF_APOPTOSIS" value="0" units="1/hour" conversion="DT" description="probability that a mature myofibroblast with mean GF below GF_SURVIVAL becomes apoptotic, per tick after conversion; 0 means at once" />
+    <population id="BYSTANDER_MATURE" value="0" description="1 to apply bystander senescence only to myofibroblasts that can senesce directly (mature, at or above ECM_TENSION, with enough GF); 0 to check it first for every cell" />
     <population id="SENESCENCE_RATE" value="0.02" units="1/hour" conversion="DT" description="probability of senescence for mature myofibroblasts" />
+    <population id="SENESCENCE_START" value="0" units="hours" conversion="DT^-1" description="time (including the series offset) from which mature myofibroblasts can become senescent; 0 means no gate" />
 
     <!-- proliferation module parameters -->
     <population.module module="proliferation" id="SIZE_TARGET" value="2" description="target ratio of critical volume cell must reach before dividing (cell must reach 95% of CRITICAL_VOLUME * SIZE_TARGET to divide)" />
@@ -138,6 +155,8 @@
     <population.module module="senescence" id="DRUG_START" value="0" units="hours" conversion="DT^-1" description="start of senolytic drug window" />
     <population.module module="senescence" id="DRUG_DURATION" value="0" units="hours" conversion="DT^-1" description="duration of senolytic drug window" />
     <population.module module="senescence" id="DRUG_KILL" value="0" units="1/hour" conversion="DT" description="probability of clearance by senolytic drug during the window" />
+    <population.module module="senescence" id="RESIDENT_CLEARANCE_FOLD" value="1" description="fold on CLEARANCE_LATE for resident senescent cells (late senescent before their first step)" />
+    <population.module module="senescence" id="RESIDENT_SASP_FOLD" value="1" description="fold on late-phase secretion rates for resident senescent cells" />
 
     <!-- secretion process parameters (copied to RATE_[LAYER] and REGION_[LAYER] for each layer) -->
     <population.process process="secretion" id="RATE" value="0" units="amount/hour" conversion="DT" description="rate of secretion into each layer" />
