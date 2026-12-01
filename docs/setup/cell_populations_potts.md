@@ -73,6 +73,33 @@ _Specifies a population that secretes PDGF at 1000 per hour into the voxels arou
 <population.parameter process="secretion" id="REGION_ECM" value="INSIDE" />
 ```
 
+### Deposition process
+
+The `DEPOSITION` process deposits matrix into the layer named by its version.
+The `ECM` version deposits into the `ECM` layer when the cell is activated by growth factor (the `GF` layer; PDGF in Chandrasegaran et al. 2025).
+Each tick, a quiescent or proliferative cell whose mean `GF` is above `GF_THRESHOLD` adds `RATE` × dt to the `ECM` layer.
+If `ECM_LIMIT` is above 0, the cell deposits only while the mean `ECM` over the cell is below it, so fibroblasts stop laying down matrix where it is already dense (the space limit of Chandrasegaran et al. 2025); 0 means no limit.
+The amount is spread evenly over the voxels of the cell, and is added to the layer at the next lattice step.
+Senescent, apoptotic, necrotic, and autotic cells do not deposit through this process; ECM in the SASP uses the senescence secretion rates.
+The `GF` and `ECM` layers are required when `RATE` is above 0.
+Do not also set `secretion/RATE_ECM` for the same population unless both are intended, since both deposit.
+
+| PARAMETER | DEFAULT | UNITS | DESCRIPTION |
+| --------- | ------- | ----- | ----------- |
+| `deposition/RATE` | 0 | amount/hour | rate of ECM deposition |
+| `deposition/GF_THRESHOLD` | 0 | concentration | threshold on mean GF for deposition |
+| `deposition/ECM_LIMIT` | 0 | concentration | mean ECM over the cell at which deposition stops; 0 means no limit |
+
+### Example: Depositing ECM when activated
+
+_Specifies a population that deposits 50 ECM per hour when GF is above 0.1._
+
+```xml
+<population.process id="DEPOSITION" version="ECM" />
+<population.parameter process="deposition" id="RATE" value="50" />
+<population.parameter process="deposition" id="GF_THRESHOLD" value="0.1" />
+```
+
 ## Wound healing cells
 
 The `fibroblast`, `myofibroblast`, and `macrophage` classes model wound healing.

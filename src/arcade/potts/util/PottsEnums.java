@@ -83,7 +83,10 @@ public final class PottsEnums {
         UNDEFINED,
 
         /** Code for secretion domain. */
-        SECRETION
+        SECRETION,
+
+        /** Code for deposition domain. */
+        DEPOSITION
     }
 
     /** Cell region codes for potts simulations. */
