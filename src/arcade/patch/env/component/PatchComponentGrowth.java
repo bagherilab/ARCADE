@@ -26,6 +26,7 @@ import arcade.patch.env.component.PatchComponentSitesGraphFactory.EdgeLevel;
 import arcade.patch.env.component.PatchComponentSitesGraphFactory.EdgeType;
 import arcade.patch.env.component.PatchComponentSitesGraphFactory.Root;
 import arcade.patch.env.location.CoordinateXYZ;
+import arcade.patch.util.PatchEnums.Ordering;
 import static arcade.patch.env.component.PatchComponentSitesGraphUtilities.CAPILLARY_RADIUS;
 import static arcade.patch.env.component.PatchComponentSitesGraphUtilities.MAXIMUM_CAPILLARY_RADIUS;
 import static arcade.patch.env.component.PatchComponentSitesGraphUtilities.MINIMUM_CAPILLARY_RADIUS;
@@ -35,7 +36,6 @@ import static arcade.patch.env.component.PatchComponentSitesGraphUtilities.calcu
 import static arcade.patch.env.component.PatchComponentSitesGraphUtilities.calculateThickness;
 import static arcade.patch.env.component.PatchComponentSitesGraphUtilities.getPath;
 import static arcade.patch.env.component.PatchComponentSitesGraphUtilities.path;
-import static arcade.patch.util.PatchEnums.Ordering;
 
 /**
  * Implementation of {@link Component} for adding graph edges and resolving mass balances.
@@ -894,8 +894,7 @@ public class PatchComponentGrowth implements Component {
                     Solver.bisection(
                             (double r) -> flow - 2 * calculateLocalFlow(r, length, deltaP),
                             1E-6,
-                            5 * MAXIMUM_CAPILLARY_RADIUS,
-                            1E-6);
+                            5 * MAXIMUM_CAPILLARY_RADIUS);
         } catch (Exception e) {
             return Double.NaN;
         }
@@ -1177,7 +1176,7 @@ public class PatchComponentGrowth implements Component {
         double newRadius;
 
         try {
-            newRadius = Solver.bisection(f, 1E-6, 5 * MAXIMUM_CAPILLARY_RADIUS, 1E-6);
+            newRadius = Solver.bisection(f, 1E-6, 5 * MAXIMUM_CAPILLARY_RADIUS);
         } catch (Exception e) {
             return Outcome.FAILURE;
         }
