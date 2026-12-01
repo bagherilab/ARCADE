@@ -8,6 +8,7 @@ import ec.util.MersenneTwisterFast;
 import arcade.core.env.grid.Grid;
 import arcade.core.util.MiniBox;
 import arcade.core.util.Parameters;
+import arcade.potts.agent.module.PottsModule;
 import arcade.potts.env.lattice.PottsLattice;
 import arcade.potts.env.location.PottsLocation;
 import arcade.potts.env.location.PottsLocation2D;
@@ -40,6 +41,9 @@ public final class PottsCellWoundHealingFixture {
     /** ECM field. */
     public final double[][][] ecm = new double[1][5][5];
 
+    /** WOUND_MATRIX field (every other layer returns the ECM field). */
+    public final double[][][] woundMatrix = new double[1][5][5];
+
     /** Mocked location of the cell. */
     public final PottsLocation location = mock(PottsLocation.class);
 
@@ -67,10 +71,11 @@ public final class PottsCellWoundHealingFixture {
         doReturn(potts).when(sim).getPotts();
         doReturn(grid).when(sim).getGrid();
 
-        for (String layer : new String[] {"PDGF", "ECM", "INF"}) {
+        String[] layers = {"GF", "ECM", "INF", "INJURY_SIGNAL", "WOUND_MATRIX", "MATURE_ECM"};
+        for (String layer : layers) {
             PottsLattice lattice = mock(PottsLattice.class);
             doAnswer(i -> means.getOrDefault(layer, 0.0)).when(lattice).getAverageValue(any());
-            doReturn(ecm).when(lattice).getField();
+            doReturn(layer.equals("WOUND_MATRIX") ? woundMatrix : ecm).when(lattice).getField();
             doReturn(lattice).when(sim).getLattice(layer);
         }
 
@@ -90,19 +95,34 @@ public final class PottsCellWoundHealingFixture {
     public static MiniBox defaults() {
         MiniBox box = new MiniBox();
         box.put("CONTACT_FREE_FRACTION", 0);
+        box.put("CONTACT_ECM_MAX", 0);
+        box.put("CONTACT_MATRIX_MIN", 0);
         box.put("SPONTANEOUS_SENESCENCE", 0);
         box.put("BYSTANDER_CONTACT", 0);
         box.put("BYSTANDER_PARACRINE", 0);
         box.put("INF_BYSTANDER", 1000);
-        box.put("PDGF_PROLIFERATION", 0.2);
-        box.put("PDGF_DIFFERENTIATION", 0.3);
+        box.put("INF_POLARIZATION", 0);
+        box.put("INJURY_ACTIVATION", 0);
+        box.put("BASAL_DEATH", 0);
+        box.put("GF_UPTAKE", 0);
+        box.put("GF_PROLIFERATION", 0.2);
+        box.put("GF_DIFFERENTIATION", 0.3);
         box.put("ECM_DIFFERENTIATION", 0.3);
+        box.put("WOUND_MATRIX_DIFFERENTIATION", 0);
+        box.put("WOUND_MATRIX_PROLIFERATION", 0);
+        box.put("REPOPULATION_DENSITY", 0);
+        box.put("REPOPULATION_RADIUS", 1.5);
         box.put("DIFFERENTIATION_RATE", 0);
         box.put("DIFFERENTIATION_TARGET", "NONE");
         box.put("INF_APOPTOSIS", 3);
         box.put("MATURATION", 4);
         box.put("ECM_TENSION", 0.1);
+        box.put("TENSION_APOPTOSIS", 0);
+        box.put("GF_SURVIVAL", 0);
+        box.put("GF_APOPTOSIS", 0);
+        box.put("BYSTANDER_MATURE", 0);
         box.put("SENESCENCE_RATE", 0);
+        box.put("SENESCENCE_START", 0);
         box.put("senescence/RATE_EARLY", 1);
         box.put("senescence/STEPS_EARLY", 2);
         box.put("senescence/CLEARANCE_EARLY", 0);
@@ -186,6 +206,21 @@ public final class PottsCellWoundHealingFixture {
     public void addNeighbor(int id, int x, int y, PottsCell neighbor) {
         ids[0][x][y] = id;
         cells.put(id, neighbor);
+    }
+
+    /**
+     * Creates a mocked senescent cell in the given senescence phase.
+     *
+     * @param phase the senescence phase
+     * @return the mocked cell
+     */
+    public static PottsCell senescent(Phase phase) {
+        PottsCell cell = mock(PottsCell.class);
+        PottsModule module = mock(PottsModule.class);
+        doReturn(phase).when(module).getPhase();
+        doReturn(State.SENESCENT).when(cell).getState();
+        doReturn(module).when(cell).getModule();
+        return cell;
     }
 
     /**

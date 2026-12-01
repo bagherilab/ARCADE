@@ -29,9 +29,18 @@ import static arcade.potts.util.PottsEnums.Ordering;
  * added to the field at the start of the lattice step, so all cells sense the same field regardless
  * of the order in which they step.
  *
+ * <p>First-order clearance rates (per voxel, for example uptake of a growth factor by the cells
+ * occupying the voxel) are added with {@link #addClearance(List, double)}. The time-stepping
+ * diffuser removes c times the rate inside its substeps. They are cleared at the end of the lattice
+ * step; without a diffuser, they have no effect.
+ *
  * <p>Operations listed in the layer parameters are created with the lattice and stepped at {@code
  * LATTICES}: diffuser, then decayer. The degrader, which reads another lattice, is stepped at
  * {@code LAST_LATTICE}, after all lattices have stepped.
+ *
+ * <p>If the layer parameter {@code MAXIMUM} is above 0, every value above it is set to it at the
+ * end of the lattice step, after the diffuser and decayer. This is a physical ceiling (for example,
+ * packing of ECM), not a setpoint; 0 means no ceiling.
  */
 public class PottsLattice implements Lattice {
     /** Array containing lattice values. */
@@ -39,6 +48,9 @@ public class PottsLattice implements Lattice {
 
     /** Array containing pending amounts, added to the field at the next lattice step. */
     final double[][][] delta;
+
+    /** Array of first-order clearance rates [1/s], used by the diffuser and cleared each step. */
+    final double[][][] clearance;
 
     /** Length of the array (x direction). */
     private final int length;
@@ -57,6 +69,9 @@ public class PottsLattice implements Lattice {
 
     /** Lattice parameters. */
     final MiniBox parameters;
+
+    /** Ceiling on lattice values, or 0 for no ceiling. */
+    final double maximum;
 
     /** Map of operation categories and {@link Operation} instances. */
     final Map<Category, Operation> operations;
@@ -79,8 +94,13 @@ public class PottsLattice implements Lattice {
         this.ds = ds;
         this.dt = dt;
         this.parameters = parameters;
+        maximum = parameters.contains("MAXIMUM") ? parameters.getDouble("MAXIMUM") : 0;
+        if (!(maximum >= 0)) {
+            throw new IllegalArgumentException("layer MAXIMUM must be >= 0");
+        }
         field = new double[height][length][width];
         delta = new double[height][length][width];
+        clearance = new double[height][length][width];
 
         // Add lattice operations.
         operations = new EnumMap<>(Category.class);
@@ -249,6 +269,41 @@ public class PottsLattice implements Lattice {
         }
     }
 
+    /**
+     * Adds a first-order clearance rate to each voxel for the current tick.
+     *
+     * <p>The diffuser removes the field at this rate times the local value inside its time-stepping
+     * substeps, and the rate is cleared at the end of the lattice step.
+     *
+     * @param voxels the voxels (repeated voxels receive the rate once per occurrence)
+     * @param rate the clearance rate per voxel [1/s]
+     */
+    public void addClearance(List<Voxel> voxels, double rate) {
+        for (Voxel v : voxels) {
+            clearance[v.z][v.x][v.y] += rate;
+        }
+    }
+
+    /**
+     * Gets the array of first-order clearance rates.
+     *
+     * @return the clearance array [1/s]
+     */
+    public double[][][] getClearance() {
+        return clearance;
+    }
+
+    /** Clears all clearance rates. */
+    void clearClearance() {
+        for (int k = 0; k < height; k++) {
+            for (int i = 0; i < length; i++) {
+                for (int j = 0; j < width; j++) {
+                    clearance[k][i][j] = 0;
+                }
+            }
+        }
+    }
+
     /** Adds pending amounts to the field and clears them. */
     void applyDelta() {
         for (int k = 0; k < height; k++) {
@@ -288,6 +343,27 @@ public class PottsLattice implements Lattice {
         // Step decayer operation, if it exists.
         if (operations.containsKey(Category.DECAYER)) {
             operations.get(Category.DECAYER).step(simstate.random, sim);
+        }
+
+        // Cap values at the ceiling, if there is one.
+        if (maximum > 0) {
+            applyMaximum();
+        }
+
+        // Clear clearance rates, which were used by the diffuser.
+        clearClearance();
+    }
+
+    /** Sets every field value above {@code MAXIMUM} to {@code MAXIMUM}. */
+    void applyMaximum() {
+        for (double[][] plane : field) {
+            for (double[] row : plane) {
+                for (int j = 0; j < row.length; j++) {
+                    if (row[j] > maximum) {
+                        row[j] = maximum;
+                    }
+                }
+            }
         }
     }
 }

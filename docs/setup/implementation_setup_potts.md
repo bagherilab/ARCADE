@@ -52,6 +52,9 @@ Valid options include:
 `chemotaxis`
 : Chemotaxis energy up or down the gradients of [lattice layers]({{site.baseurl}}/setup/lattice_layers_potts) (2D and 3D)
 
+`matrix`
+: Resistance to movement through the ECM layer (2D and 3D)
+
 To modify Hamiltonian term parameters, use the [`potts.parameter`](#implementation-parameters) tag with the corresponding `term` attribute.
 
 ### Example: Including volume and adhesion Hamiltonian terms
@@ -77,12 +80,35 @@ Parameters for a layer that is not in the setup cause an error.
 
 ### Example: Including chemotaxis toward a layer
 
-_Specifies chemotaxis of population A up the PDGF gradient and population B down the PDGF gradient._
+_Specifies chemotaxis of population A up the GF gradient and population B down the GF gradient._
 
 ```xml
 <potts.term id="chemotaxis" />
-<potts.parameter term="chemotaxis" id="LAMBDA_PDGF" value="20" target="A" />
-<potts.parameter term="chemotaxis" id="LAMBDA_PDGF" value="-20" target="B" />
+<potts.parameter term="chemotaxis" id="LAMBDA_GF" value="20" target="A" />
+<potts.parameter term="chemotaxis" id="LAMBDA_GF" value="-20" target="B" />
+```
+
+### Matrix term
+
+The matrix term slows cells where the `ECM` layer is dense, without making ECM take up space.
+Any change of a voxel costs `LAMBDA` × ECM for each cell involved (the cell losing and the cell gaining the voxel), where ECM is the layer value at the voxel.
+The cost is the same for gaining and losing, so it does not push cells in any direction; fewer changes succeed in dense ECM, so cells move more slowly there.
+Medium pays nothing, and the term is zero if there is no `ECM` layer.
+If `WOUND_MATRIX_WEIGHT` w is above 0, the provisional matrix (`WOUND_MATRIX`, the fibrin clot) also resists, and the cost is `LAMBDA` × (ECM + w × WOUND_MATRIX).
+Cells must break the clot down to advance, so invasion slows where it is dense and speeds up as MMP clears it.
+A missing layer contributes 0.
+
+| PARAMETER | DEFAULT | UNITS | DESCRIPTION |
+| --------- | ------- | ----- | ----------- |
+| `matrix/LAMBDA` | 0 | energy/concentration | cost per unit ECM of changing a voxel, paid by each cell involved |
+| `matrix/WOUND_MATRIX_WEIGHT` | 0 | unitless | weight of `WOUND_MATRIX` relative to ECM; 0 for ECM only |
+
+### Example: Slowing fibroblasts more than macrophages in ECM
+
+```xml
+<potts.term id="matrix" />
+<potts.parameter term="matrix" id="LAMBDA" value="20" target="FIB" />
+<potts.parameter term="matrix" id="LAMBDA" value="5" target="MAC" />
 ```
 
 ## Implementation parameters

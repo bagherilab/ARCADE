@@ -4,6 +4,7 @@ import ec.util.MersenneTwisterFast;
 import arcade.core.sim.Simulation;
 import arcade.core.util.MiniBox;
 import arcade.potts.env.lattice.PottsLattice;
+import static arcade.core.util.MiniBox.TAG_SEPARATOR;
 
 /**
  * Extension of {@link PottsOperation} for diffusion.
@@ -21,11 +22,24 @@ import arcade.potts.env.lattice.PottsLattice;
  * such a pulse grows with r = D * substep / ds^2, so large substeps overestimate values next to
  * secreting cells. This is why the default {@code MAX_SUBSTEP} is small (2 s).
  *
+ * <p>First-order decay at {@code DECAY_RATE} k is applied inside the substeps: each substep of
+ * length h solves diffusion and multiplies by exp(-k h). Decay applied once per tick after a whole
+ * tick of diffusion would leave cells sensing the low point of a sawtooth; spreading it over the
+ * substeps follows dc/dt = D lap c - k c to substep accuracy. With k = 0 the step is unchanged. A
+ * layer with {@code DECAY_RATE} above 0 must not also have a decayer.
+ *
+ * <p>First-order clearance rates q per voxel (from {@link PottsLattice#addClearance}, for example
+ * uptake of a growth factor by the cells occupying the voxel) are also applied inside the substeps:
+ * each substep multiplies the voxel by exp(-q h), after diffusion and before decay. This follows
+ * dc/dt = D lap c - q c to substep accuracy.
+ *
  * <p>Loaded parameters include:
  *
  * <ul>
  *   <li>{@code DIFFUSIVITY} = diffusivity [um^2/s]
  *   <li>{@code MAX_SUBSTEP} = maximum substep [s]
+ *   <li>{@code DECAY_RATE} = first-order decay applied inside the substeps [1/tick after
+ *       conversion]; 0 for none
  * </ul>
  */
 public class PottsOperationDiffuser extends PottsOperation {
@@ -37,6 +51,9 @@ public class PottsOperationDiffuser extends PottsOperation {
 
     /** Dimensionless diffusion number D * substep / ds^2. */
     final double r;
+
+    /** Decay factor exp(-k h) applied after each substep (1 for no decay). */
+    final double substepDecay;
 
     /** Thomas super-diagonal factors along x. */
     private final double[] cpX;
@@ -52,6 +69,9 @@ public class PottsOperationDiffuser extends PottsOperation {
 
     /** Scratch array for forward sweeps. */
     private final double[] scratch;
+
+    /** Per-voxel clearance factors exp(-q h) for the current tick. */
+    private final double[][] clearanceFactor;
 
     /**
      * Creates a diffuser for the given lattice.
@@ -80,6 +100,19 @@ public class PottsOperationDiffuser extends PottsOperation {
         double ds = lattice.getDs();
         r = diffusivity * substep / (ds * ds);
 
+        double decayRate =
+                parameters.contains("diffuser/DECAY_RATE")
+                        ? parameters.getDouble("diffuser/DECAY_RATE")
+                        : 0;
+        if (!(decayRate >= 0)) {
+            throw new IllegalArgumentException("diffuser requires DECAY_RATE >= 0");
+        }
+        if (decayRate > 0 && parameters.contains("(OPERATION)" + TAG_SEPARATOR + "DECAYER")) {
+            throw new IllegalArgumentException(
+                    "diffuser DECAY_RATE cannot be combined with a decayer on the same layer");
+        }
+        substepDecay = Math.exp(-decayRate / substeps);
+
         cpX = new double[latticeLength];
         invX = new double[latticeLength];
         cpY = new double[latticeWidth];
@@ -87,6 +120,7 @@ public class PottsOperationDiffuser extends PottsOperation {
         factor(r, cpX, invX);
         factor(r, cpY, invY);
         scratch = new double[Math.max(latticeLength, latticeWidth)];
+        clearanceFactor = new double[latticeLength][latticeWidth];
     }
 
     /**
@@ -163,14 +197,80 @@ public class PottsOperationDiffuser extends PottsOperation {
         }
     }
 
+    /**
+     * Checks if any voxel has a positive rate.
+     *
+     * @param rates the 2D rates
+     * @return {@code true} if any rate is positive, {@code false} otherwise
+     */
+    static boolean anyPositive(double[][] rates) {
+        for (double[] row : rates) {
+            for (double v : row) {
+                if (v > 0) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
     @Override
     public void step(MersenneTwisterFast random, Simulation sim) {
-        if (r == 0) {
+        double[][] f = lattice.getField()[0];
+        double[][] clearance = lattice.getClearance()[0];
+        boolean hasClearance = anyPositive(clearance);
+
+        boolean decays = substepDecay < 1;
+        if (r == 0 && !decays && !hasClearance) {
             return;
         }
-        double[][] f = lattice.getField()[0];
+
+        if (hasClearance) {
+            for (int i = 0; i < latticeLength; i++) {
+                for (int j = 0; j < latticeWidth; j++) {
+                    clearanceFactor[i][j] = Math.exp(-clearance[i][j] * substep);
+                }
+            }
+        }
+
         for (int s = 0; s < substeps; s++) {
-            diffuseSubstep(f);
+            if (r > 0) {
+                diffuseSubstep(f);
+            }
+            if (hasClearance) {
+                multiply(f, clearanceFactor);
+            }
+            if (decays) {
+                scale(f, substepDecay);
+            }
+        }
+    }
+
+    /**
+     * Multiplies each voxel of the field by its own factor.
+     *
+     * @param f the 2D field
+     * @param factors the 2D factors
+     */
+    private static void multiply(double[][] f, double[][] factors) {
+        for (int i = 0; i < f.length; i++) {
+            for (int j = 0; j < f[i].length; j++) {
+                f[i][j] *= factors[i][j];
+            }
+        }
+    }
+
+    /**
+     * Multiplies the field by a factor.
+     *
+     * @param f the 2D field
+     * @param factor the factor
+     */
+    private static void scale(double[][] f, double factor) {
+        for (double[] row : f) {
+            for (int j = 0; j < row.length; j++) {
+                row[j] *= factor;
+            }
         }
     }
 }

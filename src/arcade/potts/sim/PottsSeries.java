@@ -8,8 +8,8 @@ import java.util.logging.Logger;
 import arcade.core.sim.Series;
 import arcade.core.util.Box;
 import arcade.core.util.MiniBox;
+import arcade.potts.util.PottsEnums.Term;
 import static arcade.core.util.MiniBox.TAG_SEPARATOR;
-import static arcade.potts.util.PottsEnums.Term;
 
 /** Simulation manager for {@link PottsSimulation} instances. */
 public final class PottsSeries extends Series {
@@ -32,6 +32,8 @@ public final class PottsSeries extends Series {
         "secretion/REGION",
         "senescence/EARLY_RATE",
         "senescence/LATE_RATE",
+        "M1_RATE",
+        "M2_RATE",
         "chemotaxis/LAMBDA",
     };
 
@@ -332,10 +334,10 @@ public final class PottsSeries extends Series {
     }
 
     /**
-     * Checks that senescence secretion rates are not negative.
+     * Checks that senescence and macrophage phenotype secretion rates are not negative.
      *
-     * <p>Rates are set when cells enter a senescence phase, so a negative rate is checked here to
-     * fail at setup instead of during the simulation.
+     * <p>Rates are set when cells enter a senescence phase or switch macrophage phenotype, so a
+     * negative rate is checked here to fail at setup instead of during the simulation.
      *
      * @param population the population parameters
      */
@@ -343,7 +345,9 @@ public final class PottsSeries extends Series {
         for (String key : population.getKeys()) {
             boolean rate =
                     key.startsWith("senescence/EARLY_RATE_")
-                            || key.startsWith("senescence/LATE_RATE_");
+                            || key.startsWith("senescence/LATE_RATE_")
+                            || key.startsWith("M1_RATE_")
+                            || key.startsWith("M2_RATE_");
             if (rate && !(population.getDouble(key) >= 0)) {
                 throw new IllegalArgumentException(
                         "senescence secretion rate [ " + key + " ] must be >= 0");
@@ -488,7 +492,47 @@ public final class PottsSeries extends Series {
 
     @Override
     protected void updateActions(ArrayList<Box> actionsBox, MiniBox actionDefaults) {
-        // TODO
+        // TODO: PottsSeries.updateActions duplicates PatchSeries; revisit pulling it up to Series
+        this.actions = new HashMap<>();
+        if (actionsBox == null) {
+            return;
+        }
+
+        // Iterate through each setup dictionary to build action settings.
+        for (Box box : actionsBox) {
+            String id = box.getValue("id");
+            String actionClass = box.getValue("class").toLowerCase();
+
+            // Create new action and update class.
+            MiniBox action = new MiniBox();
+            this.actions.put(id, action);
+
+            // Filter defaults for parameters specific to action class.
+            action.put("CLASS", actionClass);
+            MiniBox actionClassDefaults = actionDefaults.filter(actionClass);
+
+            // Get default parameters and any parameter adjustments.
+            Box parameters = box.filterBoxByTag("PARAMETER");
+            MiniBox parameterValues = parameters.getIdValForTagAtt("PARAMETER", "value");
+            MiniBox parameterScales = parameters.getIdValForTagAtt("PARAMETER", "scale");
+
+            // Add in parameters. Start with value (if given) or default (if not
+            // given). Then apply any scaling.
+            for (String parameter : actionClassDefaults.getKeys()) {
+                parseParameter(
+                        action,
+                        parameter,
+                        actionClassDefaults.get(parameter),
+                        parameterValues,
+                        parameterScales);
+            }
+
+            // Add list of registered populations.
+            HashSet<String> registers = box.filterTags("REGISTER");
+            for (String register : registers) {
+                action.put("(REGISTER)" + TAG_SEPARATOR + register, "");
+            }
+        }
     }
 
     @Override

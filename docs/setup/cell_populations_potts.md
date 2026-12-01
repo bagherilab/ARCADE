@@ -64,13 +64,40 @@ Parameters for a layer that is not in the setup cause an error.
 
 ### Example: Secreting into layers
 
-_Specifies a population that secretes PDGF at 1000 per hour into the voxels around each cell, and ECM at 50 per hour into the voxels of each cell._
+_Specifies a population that secretes GF at 1000 per hour into the voxels around each cell, and ECM at 50 per hour into the voxels of each cell._
 
 ```xml
 <population.process id="SECRETION" />
-<population.parameter process="secretion" id="RATE_PDGF" value="1000" />
+<population.parameter process="secretion" id="RATE_GF" value="1000" />
 <population.parameter process="secretion" id="RATE_ECM" value="50" />
 <population.parameter process="secretion" id="REGION_ECM" value="INSIDE" />
+```
+
+### Deposition process
+
+The `DEPOSITION` process deposits matrix into the layer named by its version.
+The `ECM` version deposits into the `ECM` layer when the cell is activated by growth factor.
+Each tick, a quiescent or proliferative cell whose mean `GF` is above `GF_THRESHOLD` adds `RATE` × dt to the `ECM` layer.
+If `ECM_LIMIT` is above 0, the cell deposits only while the mean `ECM` over the cell is below it, so fibroblasts stop laying down matrix where it is already dense. 0 means no limit.
+The amount is spread evenly over the voxels of the cell, and is added to the layer at the next lattice step.
+Senescent, apoptotic, necrotic, and autotic cells do not deposit through this process; ECM in the SASP uses the senescence secretion rates.
+The `GF` and `ECM` layers are required when `RATE` is above 0.
+Do not also set `secretion/RATE_ECM` for the same population unless both are intended, since both deposit.
+
+| PARAMETER | DEFAULT | UNITS | DESCRIPTION |
+| --------- | ------- | ----- | ----------- |
+| `deposition/RATE` | 0 | amount/hour | rate of ECM deposition |
+| `deposition/GF_THRESHOLD` | 0 | concentration | threshold on mean GF for deposition |
+| `deposition/ECM_LIMIT` | 0 | concentration | mean ECM over the cell at which deposition stops; 0 means no limit |
+
+### Example: Depositing ECM when activated
+
+_Specifies a population that deposits 50 ECM per hour when GF is above 0.1._
+
+```xml
+<population.process id="DEPOSITION" version="ECM" />
+<population.parameter process="deposition" id="RATE" value="50" />
+<population.parameter process="deposition" id="GF_THRESHOLD" value="0.1" />
 ```
 
 ## Wound healing cells
@@ -84,18 +111,23 @@ Each tick, a wound healing cell:
 
 If a rule removes the cell from the simulation (a fibroblast that differentiates is replaced by a new cell of the target population), the rest of the tick is skipped.
 
-The rules read the mean `PDGF`, `ECM`, and `INF` layer values over the cell; a layer that is not in the setup reads as 0.
+The rules read the mean `GF` (growth factor), `ECM`, `INF`, `INJURY_SIGNAL`, and `WOUND_MATRIX` layer values over the cell; `GF` stands for the pro-repair growth factors (PDGF, TGF-β) lumped into one field; a layer that is not in the setup reads as 0.
+
+`INJURY_SIGNAL` stands for the signals from injured tissue (the wound and its cut edge), set as an initial pattern and cleared by decay. Its decay is clearance of the signal, not repair of the tissue; tissue recovery is read from ECM, cells and closure. `WOUND_MATRIX` is the provisional matrix (fibrin clot and fibronectin) that fills a wound before collagen (`ECM`) replaces it; it can be removed by MMP through a `DEGRADER` operation.
 
 | CLASS | RULES |
 | ----- | ----- |
-| `fibroblast` | Proliferates when PDGF is above `PDGF_PROLIFERATION`. Differentiates into the `DIFFERENTIATION_TARGET` population when PDGF and ECM are above their thresholds. Becomes senescent spontaneously or through the bystander routes. |
-| `myofibroblast` | Proliferates under the same conditions as fibroblasts. Becomes apoptotic when INF is above `INF_APOPTOSIS`. Matures after a mean of `MATURATION`; mature cells become apoptotic when ECM is below `ECM_TENSION`, or senescent with probability `SENESCENCE_RATE`. Becomes senescent through the bystander routes. |
-| `macrophage` | Does not proliferate. Senescent cells that touch a macrophage may be cleared. |
+| `fibroblast` | Proliferates when GF is above `GF_PROLIFERATION`. Differentiates into the `DIFFERENTIATION_TARGET` population when GF and ECM are above their thresholds (and `WOUND_MATRIX` above `WOUND_MATRIX_DIFFERENTIATION`, if set). Becomes senescent spontaneously or through the bystander routes. |
+| `myofibroblast` | Proliferates under the same conditions as fibroblasts. Becomes apoptotic when INF is above `INF_APOPTOSIS`. Matures after a mean of `MATURATION`; mature cells below `ECM_TENSION` become apoptotic with probability `TENSION_APOPTOSIS` (0 = at once) and cannot become senescent; mature cells at or above it become senescent with probability `SENESCENCE_RATE` once the time (including the series `offset`) reaches `SENESCENCE_START`. Becomes senescent through the bystander routes (for every cell, or with `BYSTANDER_MATURE` = 1 only for cells that can senesce directly). If `GF_SURVIVAL` is above 0, mature cells with GF below it become apoptotic with probability `GF_APOPTOSIS` (0 = at once), checked before tension (growth-factor withdrawal at the end of repair). |
+| `macrophage` | Does not proliferate. Senescent cells that touch a macrophage may be cleared. If `INF_POLARIZATION` is above 0, switches each tick between M1 (INF above the threshold) and M2 secretion rates. With `INJURY_ACTIVATION` above 0, a macrophage that is not M1 is M2 only while `INJURY_SIGNAL` is above it, and otherwise rests and secretes nothing. |
 
+Wound healing cells are quiescent, proliferative, senescent, or apoptotic; any other state (for example, in a loaded cells file) causes an error.
+A quiescent cell becomes apoptotic with probability `BASAL_DEATH` each tick, before the class rules apply. Proliferative cells die through `proliferation/BASAL_APOPTOSIS_RATE`, and senescent cells only through clearance.
 A quiescent cell becomes proliferative when it can proliferate.
 A proliferative cell returns to quiescent if it can no longer proliferate during G1; after G1, it is committed to dividing.
-Fibroblasts and myofibroblasts need PDGF above `PDGF_PROLIFERATION` to start proliferating, and at least half of it to continue.
+Fibroblasts and myofibroblasts need GF above `GF_PROLIFERATION` to start proliferating, and at least half of it to continue.
 All classes except macrophages are blocked from proliferating when the free fraction of voxels around the cell is below `CONTACT_FREE_FRACTION`.
+An empty voxel counts as free only if its matrix is in range: ECM below `CONTACT_ECM_MAX` (dense collagen leaves no room to grow) and ECM + `WOUND_MATRIX` at least `CONTACT_MATRIX_MIN` (the cell needs matrix to attach to). Each limit is off at 0. Missing layers read 0.
 
 Differentiation replaces the fibroblast with a cell of the target population that has the same id, age, divisions, state, and location.
 The target must be a `myofibroblast` population, or the simulation fails at setup.
@@ -106,19 +138,32 @@ Wound healing populations do not support regions; a `population.region` tag caus
 | PARAMETER | DEFAULT | UNITS | DESCRIPTION |
 | --------- | ------- | ----- | ----------- |
 | `CONTACT_FREE_FRACTION` | 0 | | minimum free fraction of voxels around the cell to proliferate; 0 disables contact inhibition |
+| `CONTACT_ECM_MAX` | 0 | concentration | ECM at or above which an empty voxel is not free; 0 for no limit |
+| `CONTACT_MATRIX_MIN` | 0 | concentration | ECM + WOUND_MATRIX below which an empty voxel is not free; 0 for no limit; must be below `CONTACT_ECM_MAX` when both are set |
 | `SPONTANEOUS_SENESCENCE` | 0 | 1/hour | probability of spontaneous senescence |
-| `BYSTANDER_CONTACT` | 0 | 1/hour | probability of senescence on contact with a senescent cell |
+| `BYSTANDER_CONTACT` | 0 | 1/hour | probability of senescence on contact with an early-phase senescent cell (late-phase cells induce only through the paracrine route) |
 | `BYSTANDER_PARACRINE` | 0 | 1/hour | probability of senescence when INF is above `INF_BYSTANDER` |
 | `INF_BYSTANDER` | 1000 | concentration | threshold on INF for paracrine senescence |
-| `PDGF_PROLIFERATION` | 0.1 | concentration | threshold on PDGF for proliferation |
-| `PDGF_DIFFERENTIATION` | 0.1 | concentration | threshold on PDGF for differentiation |
+| `BASAL_DEATH` | 0 | 1/hour | probability that a quiescent cell becomes apoptotic (fibroblast and macrophage turnover) |
+| `INF_POLARIZATION` | 0 | concentration | macrophages only: threshold on mean INF for the M1 phenotype; 0 disables the switch |
+| `INJURY_ACTIVATION` | 0 | concentration | threshold on mean `INJURY_SIGNAL` for the M2 phenotype; below it a macrophage that is not M1 rests and secretes nothing; 0 means no gate; needs `INF_POLARIZATION` above 0 |
+| `M1_RATE_[LAYER]` | 0 | amount/hour | macrophages only: secretion rate into the layer in the M1 phenotype |
+| `M2_RATE_[LAYER]` | 0 | amount/hour | macrophages only: secretion rate into the layer in the M2 phenotype |
+| `GF_PROLIFERATION` | 0.1 | concentration | threshold on GF for proliferation |
+| `GF_DIFFERENTIATION` | 0.1 | concentration | threshold on GF for differentiation |
 | `ECM_DIFFERENTIATION` | 0.5 | concentration | threshold on ECM for differentiation |
+| `WOUND_MATRIX_DIFFERENTIATION` | 0 | concentration | threshold on mean `WOUND_MATRIX` for differentiation, so myofibroblasts form only where there is wound matrix; 0 means no gate |
 | `DIFFERENTIATION_RATE` | 0.2 | 1/hour | probability of differentiation above thresholds |
 | `DIFFERENTIATION_TARGET` | `NONE` | | population id fibroblasts differentiate into |
 | `INF_APOPTOSIS` | 5 | concentration | threshold on INF for myofibroblast apoptosis |
 | `MATURATION` | 72 | hours | mean time to myofibroblast maturation |
 | `ECM_TENSION` | 0.2 | concentration | threshold on ECM below which mature myofibroblasts become apoptotic |
+| `TENSION_APOPTOSIS` | 0 | 1/hour | probability of apoptosis for mature myofibroblasts below `ECM_TENSION`; 0 means at once (no random draw) |
 | `SENESCENCE_RATE` | 0.02 | 1/hour | probability of senescence for mature myofibroblasts |
+| `GF_SURVIVAL` | 0 | concentration | threshold on GF below which mature myofibroblasts become apoptotic; 0 disables the check |
+| `GF_APOPTOSIS` | 0 | 1/hour | probability of apoptosis for mature myofibroblasts below `GF_SURVIVAL`; 0 means at once (no random draw) |
+| `BYSTANDER_MATURE` | 0 | | 1 to apply the bystander routes only to mature myofibroblasts at or above `ECM_TENSION` with enough GF; 0 to check them first for every cell |
+| `SENESCENCE_START` | 0 | hours | time (including the series `offset`) from which mature myofibroblasts can become senescent; 0 means no gate. Only this primary route is gated; maturation, tension apoptosis and the bystander routes are not |
 
 ### Senescence
 
@@ -142,9 +187,31 @@ To start a cell in late senescence, load it from a `.CELLS` file with `"state": 
 | `senescence/DRUG_DURATION` | 0 | hours | duration of the drug window |
 | `senescence/DRUG_KILL` | 0 | 1/hour | probability of clearance by the drug during the window |
 
+### Macrophage phenotype
+
+If `INF_POLARIZATION` is above 0, a macrophage switches phenotype each tick.
+When the mean INF over the cell is above `INF_POLARIZATION`, it is M1 and its secretion rate into each layer is set to `M1_RATE_[LAYER]`; otherwise it is M2 and the rates are set to `M2_RATE_[LAYER]`.
+The switch has no memory, and a layer missing from the setup reads as 0 INF (M2).
+The switch needs the `SECRETION` process, or the simulation fails when the cell is created.
+If `INF_POLARIZATION` is 0, the macrophage uses its `secretion/RATE_[LAYER]` rates.
+The phenotype is not saved; it can be recomputed from the saved INF layer at the macrophage locations.
+
+### Example: Macrophages that switch between MMP and GF
+
+_Specifies macrophages that secrete MMP at 100 per hour when mean INF is above 1 (M1), and GF at 100 per hour otherwise (M2)._
+
+```xml
+<population id="MAC" class="macrophage" init="20">
+    <population.process id="SECRETION" />
+    <population.parameter id="INF_POLARIZATION" value="1" />
+    <population.parameter id="M1_RATE_MMP" value="100" />
+    <population.parameter id="M2_RATE_GF" value="100" />
+</population>
+```
+
 ### Example: Fibroblasts that differentiate into myofibroblasts
 
-_Specifies fibroblasts that deposit ECM under themselves and differentiate into a myofibroblast population that also secretes PDGF. Senescent fibroblasts secrete PDGF early and MMP late._
+_Specifies fibroblasts that deposit ECM under themselves and differentiate into a myofibroblast population that also secretes GF. Senescent fibroblasts secrete GF early and MMP late._
 
 ```xml
 <population id="FIB" class="fibroblast" init="100">
@@ -152,14 +219,14 @@ _Specifies fibroblasts that deposit ECM under themselves and differentiate into 
     <population.parameter id="DIFFERENTIATION_TARGET" value="MYO" />
     <population.parameter process="secretion" id="RATE_ECM" value="5" />
     <population.parameter process="secretion" id="REGION_ECM" value="INSIDE" />
-    <population.parameter module="senescence" id="EARLY_RATE_PDGF" value="1000" />
+    <population.parameter module="senescence" id="EARLY_RATE_GF" value="1000" />
     <population.parameter module="senescence" id="LATE_RATE_MMP" value="20000" />
 </population>
 <population id="MYO" class="myofibroblast" init="0">
     <population.process id="SECRETION" />
     <population.parameter process="secretion" id="RATE_ECM" value="30" />
     <population.parameter process="secretion" id="REGION_ECM" value="INSIDE" />
-    <population.parameter process="secretion" id="RATE_PDGF" value="200" />
+    <population.parameter process="secretion" id="RATE_GF" value="200" />
 </population>
 ```
 

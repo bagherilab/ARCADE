@@ -17,6 +17,7 @@ import arcade.core.util.GrabBag;
 import arcade.core.util.MiniBox;
 import arcade.core.util.Parameters;
 import arcade.potts.agent.module.PottsModule;
+import arcade.potts.agent.process.PottsProcessDeposition;
 import arcade.potts.agent.process.PottsProcessSecretion;
 import arcade.potts.env.location.PottsLocation;
 import static arcade.potts.util.PottsEnums.Domain;
@@ -475,6 +476,8 @@ public abstract class PottsCell implements Cell {
         switch (domain) {
             case SECRETION:
                 return new PottsProcessSecretion(this);
+            case DEPOSITION:
+                return PottsProcessDeposition.make(this, version);
             case UNDEFINED:
             default:
                 return null;

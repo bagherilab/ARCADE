@@ -1,5 +1,7 @@
 package arcade.potts.agent.cell;
 
+import java.util.LinkedHashSet;
+import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.InOrder;
@@ -12,15 +14,15 @@ import arcade.core.sim.Simulation;
 import arcade.core.util.GrabBag;
 import arcade.core.util.Parameters;
 import arcade.potts.agent.module.PottsModuleApoptosis;
-import arcade.potts.agent.module.PottsModuleAutosis;
-import arcade.potts.agent.module.PottsModuleNecrosis;
 import arcade.potts.agent.module.PottsModuleProliferationWoundHealing;
 import arcade.potts.agent.module.PottsModuleQuiescence;
 import arcade.potts.agent.module.PottsModuleSenescence;
+import arcade.potts.agent.process.PottsProcessSecretion;
 import arcade.potts.env.location.Voxel;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 import static arcade.potts.util.PottsEnums.Domain;
+import static arcade.potts.util.PottsEnums.Phase;
 import static arcade.potts.util.PottsEnums.State;
 
 public class PottsCellWoundHealingTest {
@@ -137,6 +139,33 @@ public class PottsCellWoundHealingTest {
     }
 
     @Test
+    public void setState_apoptotic_stopsAllSecretion() {
+        WoundHealingCell cell = make(State.QUIESCENT);
+        PottsProcessSecretion secretion = mock(PottsProcessSecretion.class);
+        doReturn(new LinkedHashSet<>(List.of("MMP", "INF"))).when(secretion).getLayers();
+        cell.processes.put(Domain.SECRETION, secretion);
+        cell.setState(State.APOPTOTIC);
+        verify(secretion).setRate("MMP", 0);
+        verify(secretion).setRate("INF", 0);
+    }
+
+    @Test
+    public void setState_notApoptotic_keepsSecretion() {
+        WoundHealingCell cell = make(State.QUIESCENT);
+        PottsProcessSecretion secretion = mock(PottsProcessSecretion.class);
+        doReturn(new LinkedHashSet<>(List.of("MMP"))).when(secretion).getLayers();
+        cell.processes.put(Domain.SECRETION, secretion);
+        cell.setState(State.PROLIFERATIVE);
+        verify(secretion, never()).setRate(any(), anyDouble());
+    }
+
+    @Test
+    public void setState_apoptoticWithoutSecretion_doesNotThrow() {
+        WoundHealingCell cell = make(State.QUIESCENT);
+        assertDoesNotThrow(() -> cell.setState(State.APOPTOTIC));
+    }
+
+    @Test
     public void setState_givenState_updatesModule() {
         WoundHealingCell cell = make(State.QUIESCENT);
         assertTrue(cell.getModule() instanceof PottsModuleQuiescence);
@@ -149,15 +178,14 @@ public class PottsCellWoundHealingTest {
 
         cell.setState(State.APOPTOTIC);
         assertTrue(cell.getModule() instanceof PottsModuleApoptosis);
+    }
 
-        cell.setState(State.NECROTIC);
-        assertTrue(cell.getModule() instanceof PottsModuleNecrosis);
-
-        cell.setState(State.AUTOTIC);
-        assertTrue(cell.getModule() instanceof PottsModuleAutosis);
-
-        cell.setState(State.UNDEFINED);
-        assertNull(cell.getModule());
+    @Test
+    public void setState_unsupportedState_throws() {
+        WoundHealingCell cell = make(State.QUIESCENT);
+        for (State state : new State[] {State.NECROTIC, State.AUTOTIC, State.UNDEFINED}) {
+            assertThrows(IllegalArgumentException.class, () -> cell.setState(state));
+        }
     }
 
     @Test
@@ -175,8 +203,8 @@ public class PottsCellWoundHealingTest {
 
     @Test
     public void getMean_givenLayer_returnsMean() {
-        f.means.put("PDGF", 0.4);
-        assertEquals(0.4, make(State.QUIESCENT).getMean(f.sim, "PDGF"), EPSILON);
+        f.means.put("GF", 0.4);
+        assertEquals(0.4, make(State.QUIESCENT).getMean(f.sim, "GF"), EPSILON);
     }
 
     @Test
@@ -208,6 +236,87 @@ public class PottsCellWoundHealingTest {
     }
 
     @Test
+    public void getFreeFraction_noMatrixLimits_ignoresMatrix() {
+        f.ecm[0][1][2] = 100;
+        assertEquals(1, make(State.QUIESCENT).getFreeFraction(f.sim), EPSILON);
+    }
+
+    @Test
+    public void getFreeFraction_denseECM_countsVoxelAsOccupied() {
+        f.box.put("CONTACT_ECM_MAX", 1.5);
+        f.ecm[0][1][2] = 2;
+        f.ecm[0][3][2] = 1.5;
+        f.ecm[0][2][1] = 1.4;
+        assertEquals(0.5, make(State.QUIESCENT).getFreeFraction(f.sim), EPSILON);
+    }
+
+    @Test
+    public void getFreeFraction_tooLittleMatrix_countsVoxelAsOccupied() {
+        f.box.put("CONTACT_MATRIX_MIN", 0.5);
+        f.woundMatrix[0][1][2] = 1;
+        f.ecm[0][3][2] = 0.5;
+        f.ecm[0][2][1] = 0.3;
+        f.woundMatrix[0][2][1] = 0.3;
+        f.ecm[0][2][3] = 0.4;
+        assertEquals(0.75, make(State.QUIESCENT).getFreeFraction(f.sim), EPSILON);
+    }
+
+    @Test
+    public void getFreeFraction_bothLimits_countsOnlyVoxelsInRange() {
+        f.box.put("CONTACT_ECM_MAX", 1.5);
+        f.box.put("CONTACT_MATRIX_MIN", 0.5);
+        f.ecm[0][1][2] = 2;
+        f.woundMatrix[0][3][2] = 1;
+        f.ecm[0][2][1] = 0.1;
+        f.ecm[0][2][3] = 1;
+        assertEquals(0.5, make(State.QUIESCENT).getFreeFraction(f.sim), EPSILON);
+    }
+
+    @Test
+    public void getFreeFraction_occupiedVoxelInRange_staysOccupied() {
+        f.box.put("CONTACT_MATRIX_MIN", 0.5);
+        f.addNeighbor(8, 1, 2, mock(PottsCell.class));
+        f.woundMatrix[0][1][2] = 1;
+        f.woundMatrix[0][3][2] = 1;
+        assertEquals(0.25, make(State.QUIESCENT).getFreeFraction(f.sim), EPSILON);
+    }
+
+    @Test
+    public void getFreeFraction_missingLayersWithMinimum_countsNothingFree() {
+        f.box.put("CONTACT_MATRIX_MIN", 0.5);
+        WoundHealingCell cell = make(State.QUIESCENT);
+        doReturn(null).when(f.sim).getLattice(any());
+        assertEquals(0, cell.getFreeFraction(f.sim), EPSILON);
+    }
+
+    @Test
+    public void getFreeFraction_missingLayersWithMaximum_countsAllFree() {
+        f.box.put("CONTACT_ECM_MAX", 0.5);
+        WoundHealingCell cell = make(State.QUIESCENT);
+        doReturn(null).when(f.sim).getLattice(any());
+        assertEquals(1, cell.getFreeFraction(f.sim), EPSILON);
+    }
+
+    @Test
+    public void constructor_negativeContactECMMax_throwsException() {
+        f.box.put("CONTACT_ECM_MAX", -1);
+        assertThrows(IllegalArgumentException.class, () -> make(State.QUIESCENT));
+    }
+
+    @Test
+    public void constructor_negativeContactMatrixMin_throwsException() {
+        f.box.put("CONTACT_MATRIX_MIN", -1);
+        assertThrows(IllegalArgumentException.class, () -> make(State.QUIESCENT));
+    }
+
+    @Test
+    public void constructor_contactMatrixMinNotBelowMax_throwsException() {
+        f.box.put("CONTACT_ECM_MAX", 1);
+        f.box.put("CONTACT_MATRIX_MIN", 1);
+        assertThrows(IllegalArgumentException.class, () -> make(State.QUIESCENT));
+    }
+
+    @Test
     public void step_helpersCalledTwice_computesBoundaryOncePerStep() {
         WoundHealingCell cell = make(State.QUIESCENT);
         cell.module = mock(Module.class);
@@ -233,19 +342,41 @@ public class PottsCellWoundHealingTest {
     }
 
     @Test
-    public void touchesSenescent_senescentNeighbor_returnsTrue() {
-        PottsCell neighbor = mock(PottsCell.class);
-        doReturn(State.SENESCENT).when(neighbor).getState();
+    public void touchesEarlySenescent_earlySenescentNeighbor_returnsTrue() {
+        PottsCell neighbor = PottsCellWoundHealingFixture.senescent(Phase.SENESCENT_EARLY);
         f.addNeighbor(8, 1, 2, neighbor);
-        assertTrue(make(State.QUIESCENT).touchesSenescent(f.sim));
+        assertTrue(make(State.QUIESCENT).touchesEarlySenescent(f.sim));
     }
 
     @Test
-    public void touchesSenescent_otherNeighbor_returnsFalse() {
+    public void touchesEarlySenescent_lateSenescentNeighbor_returnsFalse() {
+        f.addNeighbor(8, 1, 2, PottsCellWoundHealingFixture.senescent(Phase.SENESCENT_LATE));
+        assertFalse(make(State.QUIESCENT).touchesEarlySenescent(f.sim));
+    }
+
+    @Test
+    public void touchesEarlySenescent_lateAndEarlyNeighbors_returnsTrue() {
+        f.addNeighbor(8, 1, 2, PottsCellWoundHealingFixture.senescent(Phase.SENESCENT_LATE));
+        f.addNeighbor(9, 3, 2, PottsCellWoundHealingFixture.senescent(Phase.SENESCENT_EARLY));
+        assertTrue(make(State.QUIESCENT).touchesEarlySenescent(f.sim));
+    }
+
+    @Test
+    public void checkBystanderSenescence_contactWithLateSenescent_doesNotDraw() {
+        f.box.put("BYSTANDER_CONTACT", 0.5);
+        f.addNeighbor(8, 1, 2, PottsCellWoundHealingFixture.senescent(Phase.SENESCENT_LATE));
+        WoundHealingCell cell = make(State.QUIESCENT);
+        assertFalse(cell.checkBystanderSenescence(f.random, f.sim));
+        assertEquals(State.QUIESCENT, cell.getState());
+        verify(f.random, never()).nextDouble();
+    }
+
+    @Test
+    public void touchesEarlySenescent_otherNeighbor_returnsFalse() {
         PottsCell neighbor = mock(PottsCell.class);
         doReturn(State.QUIESCENT).when(neighbor).getState();
         f.addNeighbor(8, 1, 2, neighbor);
-        assertFalse(make(State.QUIESCENT).touchesSenescent(f.sim));
+        assertFalse(make(State.QUIESCENT).touchesEarlySenescent(f.sim));
     }
 
     @Test
@@ -267,8 +398,7 @@ public class PottsCellWoundHealingTest {
     @Test
     public void checkBystanderSenescence_contactWithSenescent_becomesSenescent() {
         f.box.put("BYSTANDER_CONTACT", 0.5);
-        PottsCell neighbor = mock(PottsCell.class);
-        doReturn(State.SENESCENT).when(neighbor).getState();
+        PottsCell neighbor = PottsCellWoundHealingFixture.senescent(Phase.SENESCENT_EARLY);
         f.addNeighbor(8, 1, 2, neighbor);
         WoundHealingCell cell = make(State.QUIESCENT);
         assertTrue(cell.checkBystanderSenescence(f.random, f.sim));
@@ -314,5 +444,164 @@ public class PottsCellWoundHealingTest {
     @Test
     public void isContactInhibited_zeroThreshold_returnsFalse() {
         assertFalse(make(State.QUIESCENT).isContactInhibited(0));
+    }
+
+    @Test
+    public void step_quiescentBasalDeath_becomesApoptoticAndSkipsRules() {
+        f.box.put("BASAL_DEATH", 0.5);
+        WoundHealingCell cell = make(State.QUIESCENT);
+        cell.step(simstate());
+        assertEquals(State.APOPTOTIC, cell.getState());
+        assertTrue(cell.module instanceof PottsModuleApoptosis);
+        assertEquals(0, cell.rulesCalls);
+    }
+
+    @Test
+    public void step_quiescentDrawAboveBasalDeath_appliesRules() {
+        f.box.put("BASAL_DEATH", 0.5);
+        doReturn(0.6).when(f.random).nextDouble();
+        WoundHealingCell cell = make(State.QUIESCENT);
+        cell.module = mock(Module.class);
+        cell.step(simstate());
+        assertEquals(State.QUIESCENT, cell.getState());
+        assertEquals(1, cell.rulesCalls);
+    }
+
+    @Test
+    public void step_zeroBasalDeath_makesNoDraw() {
+        WoundHealingCell cell = make(State.QUIESCENT);
+        cell.module = mock(Module.class);
+        cell.step(simstate());
+        assertEquals(State.QUIESCENT, cell.getState());
+        verify(f.random, never()).nextDouble();
+    }
+
+    @Test
+    public void step_proliferativeBasalDeath_doesNotDie() {
+        f.box.put("BASAL_DEATH", 1.0);
+        WoundHealingCell cell = make(State.PROLIFERATIVE);
+        cell.module = mock(Module.class);
+        cell.step(simstate());
+        assertEquals(State.PROLIFERATIVE, cell.getState());
+        assertEquals(1, cell.rulesCalls);
+    }
+
+    @Test
+    public void step_senescentBasalDeath_doesNotDie() {
+        f.box.put("BASAL_DEATH", 1.0);
+        WoundHealingCell cell = make(State.SENESCENT);
+        cell.module = mock(Module.class);
+        cell.step(simstate());
+        assertEquals(State.SENESCENT, cell.getState());
+    }
+
+    @Test
+    public void checkBasalDeath_manyDraws_matchesProbability() {
+        // Binomial check: 10000 draws at p = 0.1 has sd = 30, so allow 4 sd = 120.
+        double p = 0.1;
+        int draws = 10000;
+        f.box.put("BASAL_DEATH", p);
+        WoundHealingCell cell = make(State.QUIESCENT);
+        MersenneTwisterFast random = new MersenneTwisterFast(1234);
+        int deaths = 0;
+        for (int i = 0; i < draws; i++) {
+            if (cell.checkBasalDeath(random)) {
+                deaths++;
+            }
+        }
+        assertEquals(p * draws, deaths, 4 * Math.sqrt(draws * p * (1 - p)));
+    }
+
+    @Test
+    public void constructor_negativeBasalDeath_throws() {
+        f.box.put("BASAL_DEATH", -0.1);
+        assertThrows(IllegalArgumentException.class, () -> make(State.QUIESCENT));
+    }
+
+    // Gets the mocked GF lattice with a tick length of 0.25 hours.
+    private arcade.potts.env.lattice.PottsLattice gfLattice() {
+        arcade.potts.env.lattice.PottsLattice gf =
+                (arcade.potts.env.lattice.PottsLattice) f.sim.getLattice("GF");
+        doReturn(0.25).when(gf).getDt();
+        return gf;
+    }
+
+    @Test
+    public void step_zeroGfUptake_addsNoClearance() {
+        arcade.potts.env.lattice.PottsLattice gf = gfLattice();
+        WoundHealingCell cell = make(State.QUIESCENT);
+        cell.module = mock(Module.class);
+        cell.step(simstate());
+        verify(gf, never()).addClearance(any(), anyDouble());
+    }
+
+    @Test
+    public void step_quiescentGfUptake_addsClearanceOnOwnVoxelsPerSecond() {
+        arcade.potts.env.lattice.PottsLattice gf = gfLattice();
+        f.setVoxels(new Voxel(2, 2, 0), new Voxel(3, 2, 0));
+        f.box.put("GF_UPTAKE", 0.5);
+        WoundHealingCell cell = make(State.QUIESCENT);
+        cell.module = mock(Module.class);
+        cell.step(simstate());
+        verify(gf)
+                .addClearance(
+                        eq(List.of(new Voxel(2, 2, 0), new Voxel(3, 2, 0))),
+                        doubleThat(r -> Math.abs(r - 0.5 / 900) < EPSILON));
+    }
+
+    @Test
+    public void step_proliferativeGfUptake_addsClearance() {
+        arcade.potts.env.lattice.PottsLattice gf = gfLattice();
+        f.box.put("GF_UPTAKE", 0.5);
+        WoundHealingCell cell = make(State.PROLIFERATIVE);
+        cell.module = mock(Module.class);
+        cell.step(simstate());
+        verify(gf).addClearance(any(), anyDouble());
+    }
+
+    @Test
+    public void step_senescentGfUptake_addsNoClearance() {
+        arcade.potts.env.lattice.PottsLattice gf = gfLattice();
+        f.box.put("GF_UPTAKE", 0.5);
+        WoundHealingCell cell = make(State.SENESCENT);
+        cell.module = mock(Module.class);
+        cell.step(simstate());
+        verify(gf, never()).addClearance(any(), anyDouble());
+    }
+
+    @Test
+    public void step_basalDeathGfUptake_addsNoClearance() {
+        arcade.potts.env.lattice.PottsLattice gf = gfLattice();
+        f.box.put("GF_UPTAKE", 0.5);
+        f.box.put("BASAL_DEATH", 1.0);
+        WoundHealingCell cell = make(State.QUIESCENT);
+        cell.step(simstate());
+        assertEquals(State.APOPTOTIC, cell.getState());
+        verify(gf, never()).addClearance(any(), anyDouble());
+    }
+
+    @Test
+    public void step_removedByRulesGfUptake_addsNoClearance() {
+        arcade.potts.env.lattice.PottsLattice gf = gfLattice();
+        f.box.put("GF_UPTAKE", 0.5);
+        WoundHealingCell cell = make(State.QUIESCENT);
+        cell.keep = false;
+        cell.step(simstate());
+        verify(gf, never()).addClearance(any(), anyDouble());
+    }
+
+    @Test
+    public void step_gfUptakeWithoutGfLayer_throws() {
+        f.box.put("GF_UPTAKE", 0.5);
+        doReturn(null).when(f.sim).getLattice("GF");
+        WoundHealingCell cell = make(State.QUIESCENT);
+        cell.module = mock(Module.class);
+        assertThrows(IllegalStateException.class, () -> cell.step(simstate()));
+    }
+
+    @Test
+    public void constructor_negativeGfUptake_throws() {
+        f.box.put("GF_UPTAKE", -0.1);
+        assertThrows(IllegalArgumentException.class, () -> make(State.QUIESCENT));
     }
 }

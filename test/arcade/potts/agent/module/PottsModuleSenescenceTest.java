@@ -43,15 +43,15 @@ public class PottsModuleSenescenceTest {
         box.put("senescence/DRUG_START", 10);
         box.put("senescence/DRUG_DURATION", 5);
         box.put("senescence/DRUG_KILL", 0);
-        box.put("senescence/EARLY_RATE_PDGF", 4);
+        box.put("senescence/EARLY_RATE_GF", 4);
         box.put("senescence/EARLY_RATE_INF", 0);
-        box.put("senescence/LATE_RATE_PDGF", 0);
+        box.put("senescence/LATE_RATE_GF", 0);
         box.put("senescence/LATE_RATE_INF", 6);
 
         cell = mock(PottsCellWoundHealing.class);
         doAnswer(i -> new Parameters(box, null, null)).when(cell).getParameters();
         secretion = mock(PottsProcessSecretion.class);
-        doReturn(Set.of("PDGF", "INF")).when(secretion).getLayers();
+        doReturn(Set.of("GF", "INF")).when(secretion).getLayers();
         doReturn(secretion).when(cell).getProcess(Domain.SECRETION);
 
         sim = mock(PottsSimulation.class);
@@ -77,7 +77,7 @@ public class PottsModuleSenescenceTest {
     public void constructor_givenParameters_setsEarlyPhaseAndEarlyRates() {
         PottsModuleSenescence module = new PottsModuleSenescence(cell);
         assertEquals(Phase.SENESCENT_EARLY, module.getPhase());
-        verify(secretion).setRate("PDGF", 4);
+        verify(secretion).setRate("GF", 4);
         verify(secretion).setRate("INF", 0);
     }
 
@@ -93,7 +93,7 @@ public class PottsModuleSenescenceTest {
         PottsModuleSenescence module = new PottsModuleSenescence(cell);
         module.setPhase(Phase.SENESCENT_LATE);
         assertEquals(Phase.SENESCENT_LATE, module.getPhase());
-        verify(secretion).setRate("PDGF", 0);
+        verify(secretion).setRate("GF", 0);
         verify(secretion).setRate("INF", 6);
     }
 
@@ -215,5 +215,92 @@ public class PottsModuleSenescenceTest {
         setSteps(module, 100);
         module.step(random, sim);
         assertEquals(Phase.SENESCENT_EARLY, module.getPhase());
+    }
+
+    // Resident senescent cells (2026-11-18): cells that start the simulation already in late
+    // senescence (loaded with phase SENESCENT_LATE) stand for the chronic senescent load of aged
+    // skin. They use CLEARANCE_LATE x RESIDENT_CLEARANCE_FOLD and LATE_RATE x RESIDENT_SASP_FOLD.
+
+    @Test
+    public void setPhase_lateBeforeAnyStep_isResidentAndScalesLateRates() {
+        box.put("senescence/RESIDENT_SASP_FOLD", 0.5);
+        PottsModuleSenescence module = new PottsModuleSenescence(cell);
+        module.setPhase(Phase.SENESCENT_LATE);
+        assertTrue(module.isResident());
+        verify(secretion).setRate("INF", 3.0);
+    }
+
+    @Test
+    public void step_earlyToLate_isNotResidentAndKeepsLateRates() {
+        box.put("senescence/RESIDENT_SASP_FOLD", 0.5);
+        PottsModuleSenescence module = new PottsModuleSenescence(cell);
+        setSteps(module, 10);
+        module.step(random, sim);
+        assertEquals(Phase.SENESCENT_LATE, module.getPhase());
+        assertFalse(module.isResident());
+        verify(secretion).setRate("INF", 6.0);
+        verify(secretion, never()).setRate("INF", 3.0);
+    }
+
+    @Test
+    public void step_residentZeroClearanceFold_notClearedByMacrophage() {
+        box.put("senescence/CLEARANCE_LATE", 0.9);
+        box.put("senescence/RESIDENT_CLEARANCE_FOLD", 0);
+        doReturn(true).when(cell).touchesMacrophage(sim);
+        PottsModuleSenescence module = new PottsModuleSenescence(cell);
+        module.setPhase(Phase.SENESCENT_LATE);
+        setSteps(module, 0);
+        module.step(random, sim);
+        verify(cell, never()).setState(any());
+    }
+
+    @Test
+    public void step_residentClearanceFold_scalesLateClearance() {
+        box.put("senescence/CLEARANCE_LATE", 0.8);
+        box.put("senescence/RESIDENT_CLEARANCE_FOLD", 0.5);
+        doReturn(true).when(cell).touchesMacrophage(sim);
+        doReturn(0.5).when(random).nextDouble();
+        PottsModuleSenescence module = new PottsModuleSenescence(cell);
+        module.setPhase(Phase.SENESCENT_LATE);
+        setSteps(module, 0);
+        module.step(random, sim);
+        verify(cell, never()).setState(any());
+        doReturn(0.3).when(random).nextDouble();
+        module.step(random, sim);
+        verify(cell).setState(State.APOPTOTIC);
+    }
+
+    @Test
+    public void step_residentDuringDrugWindow_isKilledByDrug() {
+        box.put("senescence/RESIDENT_CLEARANCE_FOLD", 0);
+        box.put("senescence/DRUG_KILL", 0.5);
+        time = 12;
+        PottsModuleSenescence module = new PottsModuleSenescence(cell);
+        module.setPhase(Phase.SENESCENT_LATE);
+        setSteps(module, 0);
+        module.step(random, sim);
+        verify(cell).setState(State.APOPTOTIC);
+    }
+
+    @Test
+    public void constructor_noResidentParameters_residentBehavesAsLate() {
+        box.put("senescence/CLEARANCE_LATE", 0.8);
+        doReturn(true).when(cell).touchesMacrophage(sim);
+        doReturn(0.5).when(random).nextDouble();
+        PottsModuleSenescence module = new PottsModuleSenescence(cell);
+        module.setPhase(Phase.SENESCENT_LATE);
+        verify(secretion).setRate("INF", 6.0);
+        setSteps(module, 0);
+        module.step(random, sim);
+        verify(cell).setState(State.APOPTOTIC);
+    }
+
+    @Test
+    public void constructor_negativeResidentFold_throws() {
+        box.put("senescence/RESIDENT_SASP_FOLD", -1);
+        assertThrows(IllegalArgumentException.class, () -> new PottsModuleSenescence(cell));
+        box.put("senescence/RESIDENT_SASP_FOLD", 1);
+        box.put("senescence/RESIDENT_CLEARANCE_FOLD", -1);
+        assertThrows(IllegalArgumentException.class, () -> new PottsModuleSenescence(cell));
     }
 }

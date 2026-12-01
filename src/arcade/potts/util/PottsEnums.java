@@ -33,6 +33,9 @@ public final class PottsEnums {
         /** Stepping order for potts. */
         POTTS,
 
+        /** Stepping order for actions. */
+        ACTIONS,
+
         /** Stepping order for cells. */
         CELLS,
 
@@ -83,7 +86,10 @@ public final class PottsEnums {
         UNDEFINED,
 
         /** Code for secretion domain. */
-        SECRETION
+        SECRETION,
+
+        /** Code for deposition domain. */
+        DEPOSITION
     }
 
     /** Cell region codes for potts simulations. */
@@ -135,7 +141,10 @@ public final class PottsEnums {
         PERSISTENCE,
 
         /** Code for chemotaxis term. */
-        CHEMOTAXIS;
+        CHEMOTAXIS,
+
+        /** Code for matrix resistance term. */
+        MATRIX;
 
         /**
          * Randomly selects a {@code Term}.

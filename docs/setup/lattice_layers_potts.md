@@ -35,6 +35,21 @@ Values are concentrations (amount/µm³) and are shared by cells and empty space
 {% include_relative layers/initialization.md implementation=implementation %}
 {% include_relative layers/parameter.md implementation=implementation %}
 
+### Layer ceiling
+
+If the layer parameter `MAXIMUM` is above 0, every value above it is set to it at the end of each lattice step, after the diffuser and decayer.
+It is a physical ceiling (for example, how densely ECM can pack), not a setpoint: set it well above the values expected in healthy tissue, so it only acts in extreme cases such as fibrosis.
+
+| PARAMETER | DEFAULT | UNITS | DESCRIPTION |
+| --------- | ------- | ----- | ----------- |
+| `MAXIMUM` | 0 | amount/µm³ | ceiling on layer values; 0 disables the ceiling |
+
+```xml
+<layer id="ECM">
+    <layer.parameter id="MAXIMUM" value="10" />
+</layer>
+```
+
 ## Layer operations
 
 The `layer.operation` tag lists operations on the layer, stepped each tick after cells: diffuser, then decayer.
@@ -57,8 +72,11 @@ Valid options include:
 | `decayer/DECAY_RATE` | 0 | 1/hour | first-order decay rate |
 | `degrader/ENZYME` | `NONE` | | layer id of the enzyme that degrades this layer |
 | `degrader/RATE` | 0 | 1/(concentration·hour) | degradation rate per unit enzyme |
+| `degrader/PROTECTED` | `NONE` | | layer id of the protected part of each voxel (for example, mature crosslinked collagen); `NONE` for no protection |
+| `degrader/PROTECTED_RATE` | 0 | 1/(concentration·hour) | degradation rate per unit enzyme of the protected part (used only with `PROTECTED`) |
 
 The degrader multiplies each voxel by exp(−rate × dt × enzyme).
+With `PROTECTED`, the part of each voxel covered by the protected layer (up to the voxel value) is multiplied by exp(−`PROTECTED_RATE` × dt × enzyme) instead, and the rest by exp(−`RATE` × dt × enzyme).
 The enzyme must be a layer in the setup, or the simulation fails at setup.
 
 Unlike the patch operations, which are sized for the one-minute patch tick, potts operations support any tick length: diffusion uses an implicit scheme that is stable for any diffusivity, and decay uses the exact factor exp(-rate × dt).
@@ -69,7 +87,7 @@ Smaller `MAX_SUBSTEP` values are more accurate next to secreting cells but slowe
 _Specifies a layer that diffuses at 1.33 µm²/s and decays at 1.33/hour._
 
 ```xml
-<layer id="PDGF">
+<layer id="GF">
     <layer.operation id="DIFFUSER" />
     <layer.operation id="DECAYER" />
     <layer.parameter operation="diffuser" id="DIFFUSIVITY" value="1.33" />
