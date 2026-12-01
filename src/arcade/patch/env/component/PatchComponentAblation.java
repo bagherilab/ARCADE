@@ -12,10 +12,13 @@ import arcade.core.util.Graph;
 import arcade.core.util.MiniBox;
 import arcade.core.util.exceptions.IncompatibleFeatureException;
 import arcade.core.util.exceptions.MissingSpecificationException;
+import arcade.patch.env.component.PatchComponentSitesGraph.SiteEdge;
 import arcade.patch.env.component.PatchComponentSitesGraphUtilities.SelectionCriterion;
+import arcade.patch.util.PatchEnums.Ordering;
 import static arcade.patch.env.component.PatchComponentSitesGraph.SiteEdge;
 import static arcade.patch.env.component.PatchComponentSitesGraphUtilities.calculateCurrentState;
 import static arcade.patch.env.component.PatchComponentSitesGraphUtilities.getLinearPaths;
+import static arcade.patch.env.component.PatchComponentSitesGraphUtilities.removeEdgeAndPressures;
 import static arcade.patch.env.component.PatchComponentSitesGraphUtilities.scorePath;
 import static arcade.patch.env.component.PatchComponentSitesGraphUtilities.updateGraph;
 import static arcade.patch.util.PatchEnums.Ordering;
@@ -115,9 +118,7 @@ public class PatchComponentAblation implements Component {
         }
 
         for (SiteEdge edge : toRemove) {
-            graph.removeEdge(edge);
-            edge.getFrom().pressure = Double.NaN;
-            edge.getTo().pressure = Double.NaN;
+            removeEdgeAndPressures(graph, edge);
         }
 
         updateGraph(graph);
