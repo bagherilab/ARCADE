@@ -120,13 +120,15 @@ public class PottsARCADETest {
     @Test
     @Tag("fileComparison")
     public void main_noVis_fileComparison(@TempDir Path path) throws Exception {
-        // Expects an input file at input/[name].xml and expected output files in
-        // expected/[name]-expected
+        String comparisonFilesProp = System.getProperty("arcade.comparisonFiles");
+        org.junit.jupiter.api.Assumptions.assumeTrue(comparisonFilesProp != null);
+        Path fixtures = Path.of(comparisonFilesProp).resolve("potts");
+
         String[] names = {};
 
         for (String name : names) {
             String inputFile = name + ".xml";
-            File expectedDir = new File("expected/" + name + "-expected");
+            File expectedDir = fixtures.resolve(name + "-expected").toFile();
 
             Path source = Path.of("input", inputFile);
             Path setupFile = path.resolve(name + ".xml");

@@ -178,10 +178,37 @@ task updateVersion (group: "versioning", description: "Syncs gradle version with
     }
 }
 
-tasks.register('fileComparisonTest', Test) {
-    useJUnitPlatform {
-        includeTags 'fileComparison'
+def comparisonFilesVersion = "initial"
+def comparisonFilesUrl = "https://github.com/bagherilab/arcade-file-comparison/archive/refs/tags/${comparisonFilesVersion}.zip"
+def comparisonFilesDir = layout.buildDirectory.dir("comparison-test-files/${comparisonFilesVersion}")
+
+tasks.register("downloadComparisonTestFiles") {
+    outputs.dir(comparisonFilesDir)
+    doLast {
+        def zip = layout.buildDirectory.file("comparison-test-files/${comparisonFilesVersion}.zip").get().asFile
+        zip.parentFile.mkdirs()
+        if (!zip.exists()) {
+            ant.get(src: comparisonFilesUrl, dest: zip)
+        }
+        project.copy {
+            from zipTree(zip)
+            into comparisonFilesDir
+            eachFile { f -> f.relativePath = new RelativePath(true, f.relativePath.segments.drop(1)) }
+            includeEmptyDirs = false
+        }
     }
+}
+
+test {
+    useJUnitPlatform { excludeTags "fileComparison" }
+}
+
+tasks.register("fileComparisonTest", Test) {
+    dependsOn "downloadComparisonTestFiles"
+    useJUnitPlatform { includeTags "fileComparison" }
+    testClassesDirs = sourceSets.test.output.classesDirs
+    classpath = sourceSets.test.runtimeClasspath
+    systemProperty "arcade.comparisonFiles", comparisonFilesDir.get().asFile.absolutePath
 }
 
 build.dependsOn copyJar
