@@ -76,9 +76,9 @@ _Specifies a population that secretes GF at 1000 per hour into the voxels around
 ### Deposition process
 
 The `DEPOSITION` process deposits matrix into the layer named by its version.
-The `ECM` version deposits into the `ECM` layer when the cell is activated by growth factor (the `GF` layer; PDGF in Chandrasegaran et al. 2025).
+The `ECM` version deposits into the `ECM` layer when the cell is activated by growth factor.
 Each tick, a quiescent or proliferative cell whose mean `GF` is above `GF_THRESHOLD` adds `RATE` × dt to the `ECM` layer.
-If `ECM_LIMIT` is above 0, the cell deposits only while the mean `ECM` over the cell is below it, so fibroblasts stop laying down matrix where it is already dense (the space limit of Chandrasegaran et al. 2025); 0 means no limit.
+If `ECM_LIMIT` is above 0, the cell deposits only while the mean `ECM` over the cell is below it, so fibroblasts stop laying down matrix where it is already dense; 0 means no limit.
 The amount is spread evenly over the voxels of the cell, and is added to the layer at the next lattice step.
 Senescent, apoptotic, necrotic, and autotic cells do not deposit through this process; ECM in the SASP uses the senescence secretion rates.
 The `GF` and `ECM` layers are required when `RATE` is above 0.
