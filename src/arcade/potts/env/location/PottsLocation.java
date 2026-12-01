@@ -680,6 +680,16 @@ public abstract class PottsLocation implements Location {
     }
 
     /**
+     * Checks if the voxels of the location are connected.
+     *
+     * @param random the seeded random number generator
+     * @return {@code true} if the location is connected, {@code false} otherwise
+     */
+    public boolean isConnected(MersenneTwisterFast random) {
+        return checkVoxels(voxels, this, random, false) == null;
+    }
+
+    /**
      * Gets the voxels adjacent to the location that are not part of it.
      *
      * <p>Adjacent voxels are the face neighbors of each voxel of the location (4 in 2D, 6 in 3D).

@@ -16,6 +16,9 @@ Valid options for classes include:
 
 `convert`
 : Converts cell agents to a different population
+{% elsif include.implementation == "potts" %}
+`recruit`
+: Recruits cell agents from the supply mask (implicit vasculature)
 {% endif %}
 
 | ATTRIBUTE | DESCRIPTION                | TYPE    | REQUIRED |

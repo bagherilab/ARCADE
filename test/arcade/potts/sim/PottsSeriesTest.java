@@ -15,14 +15,25 @@ import ec.util.MersenneTwisterFast;
 import arcade.core.sim.Series;
 import arcade.core.util.Box;
 import arcade.core.util.MiniBox;
+import arcade.potts.util.PottsEnums.Term;
 import arcade.potts.vis.PottsVisualization;
-import static org.junit.jupiter.api.Assertions.*;
-import static org.mockito.Mockito.*;
-import static arcade.core.ARCADETestUtilities.*;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.CALLS_REAL_METHODS;
+import static org.mockito.Mockito.inOrder;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
+import static arcade.core.ARCADETestUtilities.randomDoubleBetween;
+import static arcade.core.ARCADETestUtilities.randomIntBetween;
+import static arcade.core.ARCADETestUtilities.randomString;
 import static arcade.core.util.MiniBox.TAG_SEPARATOR;
 import static arcade.potts.sim.PottsSeries.DEFAULT_CELL_CLASS;
 import static arcade.potts.sim.PottsSeries.TARGET_SEPARATOR;
-import static arcade.potts.util.PottsEnums.Term;
 
 public class PottsSeriesTest {
     private static final double EPSILON = 1E-10;
@@ -1454,5 +1465,53 @@ public class PottsSeriesTest {
                         IllegalArgumentException.class,
                         () -> makeSeriesForPottsWithLayers(box, "PDGF"));
         assertTrue(exception.getMessage().contains("chemotaxis/LAMBDA_PDFG"));
+    }
+
+    @Test
+    public void updateActions_noActions_createsEmptyMap() {
+        PottsSeries series = mock(PottsSeries.class, CALLS_REAL_METHODS);
+        series.updateActions(null, new MiniBox());
+        assertNotNull(series.actions);
+        assertEquals(0, series.actions.size());
+    }
+
+    @Test
+    public void updateActions_givenAction_setsClassAndParameters() {
+        Box box = new Box();
+        box.add("id", "I");
+        box.add("class", "DUMMY");
+        box.addAtt("A", "value", "50");
+        box.addTag("A", "PARAMETER");
+        box.addAtt("B", "scale", "3");
+        box.addTag("B", "PARAMETER");
+
+        MiniBox defaults = new MiniBox();
+        defaults.put("dummy" + TAG_SEPARATOR + "A", 1.0);
+        defaults.put("dummy" + TAG_SEPARATOR + "B", 2.0);
+        defaults.put("dummy" + TAG_SEPARATOR + "D", 4.0);
+        defaults.put("other" + TAG_SEPARATOR + "E", 8.0);
+
+        PottsSeries series = mock(PottsSeries.class, CALLS_REAL_METHODS);
+        series.updateActions(new ArrayList<>(Arrays.asList(box)), defaults);
+
+        MiniBox action = series.actions.get("I");
+        assertEquals("dummy", action.get("CLASS"));
+        assertEquals(50, action.getDouble("A"), EPSILON);
+        assertEquals(6, action.getDouble("B"), EPSILON);
+        assertEquals(4, action.getDouble("D"), EPSILON);
+        assertFalse(action.contains("E"));
+    }
+
+    @Test
+    public void updateActions_givenRegister_addsRegisterTag() {
+        Box box = new Box();
+        box.add("id", "I");
+        box.add("class", "dummy");
+        box.addTag("MAC", "REGISTER");
+
+        PottsSeries series = mock(PottsSeries.class, CALLS_REAL_METHODS);
+        series.updateActions(new ArrayList<>(Arrays.asList(box)), new MiniBox());
+
+        assertTrue(series.actions.get("I").contains("(REGISTER)" + TAG_SEPARATOR + "MAC"));
     }
 }

@@ -2,10 +2,12 @@ package arcade.potts.sim;
 
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
+import java.util.logging.Logger;
 import sim.engine.Schedule;
 import sim.engine.SimState;
 import arcade.core.agent.action.Action;
@@ -21,12 +23,18 @@ import arcade.core.env.location.LocationFactory;
 import arcade.core.sim.Series;
 import arcade.core.sim.Simulation;
 import arcade.core.util.MiniBox;
+import arcade.potts.agent.action.PottsActionRecruit;
 import arcade.potts.agent.cell.PottsCell;
 import arcade.potts.agent.cell.PottsCellFactory;
 import arcade.potts.env.grid.PottsGrid;
 import arcade.potts.env.lattice.PottsLattice;
 import arcade.potts.env.lattice.PottsLatticeFactory;
+import arcade.potts.env.location.PottsLocation;
+import arcade.potts.env.location.PottsLocation2D;
+import arcade.potts.env.location.PottsLocation3D;
 import arcade.potts.env.location.PottsLocationFactory;
+import arcade.potts.env.location.PottsLocationFactory3D;
+import arcade.potts.env.location.Voxel;
 import arcade.potts.sim.hamiltonian.ChemotaxisHamiltonian;
 import arcade.potts.sim.hamiltonian.Hamiltonian;
 import arcade.potts.sim.hamiltonian.MatrixHamiltonian;
@@ -50,6 +58,9 @@ public abstract class PottsSimulation extends SimState implements Simulation {
     /** Map of layer id to lattice. */
     Map<String, PottsLattice> lattices;
 
+    /** Map of action id to {@link Action} instance. */
+    HashMap<String, Action> actions;
+
     /** Cell ID tracker. */
     int id;
 
@@ -58,6 +69,9 @@ public abstract class PottsSimulation extends SimState implements Simulation {
 
     /** Location factory instance for the simulation. */
     public final PottsLocationFactory locationFactory;
+
+    /** Logger for {@code PottsSeries}. */
+    private static final Logger LOGGER = Logger.getLogger(PottsSimulation.class.getName());
 
     /**
      * Simulation instance for a {@link Series} for given random seed.
@@ -162,7 +176,7 @@ public abstract class PottsSimulation extends SimState implements Simulation {
 
     @Override
     public final Action getAction(String key) {
-        return null;
+        return actions == null ? null : actions.get(key);
     }
 
     @Override
@@ -240,6 +254,22 @@ public abstract class PottsSimulation extends SimState implements Simulation {
      * @return a {@link arcade.core.agent.cell.Cell} factory
      */
     public abstract PottsCellFactory makeCellFactory();
+
+    /**
+     * Creates an instance of the given action.
+     *
+     * @param actionClass the name of the action class
+     * @param parameters the dictionary of action parameters
+     * @return an {@link Action} instance, or {@code null} if the class is not recognized
+     */
+    public Action makeAction(String actionClass, MiniBox parameters) {
+        switch (actionClass) {
+            case "recruit":
+                return new PottsActionRecruit(parameters);
+            default:
+                return null;
+        }
+    }
 
     /** Sets up the potts layer for the simulation. */
     public final void setupPotts() {
@@ -323,12 +353,91 @@ public abstract class PottsSimulation extends SimState implements Simulation {
 
     @Override
     public final void scheduleActions() {
-        // TODO add action scheduling
+        // TODO: same as PatchSimulation.scheduleActions; consider moving to the Simulation level
+        actions = new HashMap<>();
+
+        // Create all action instances.
+        for (String actionKey : series.actions.keySet()) {
+            MiniBox actionParameters = series.actions.get(actionKey);
+            String actionClass = actionParameters.get("CLASS");
+            Action action = makeAction(actionClass, actionParameters);
+
+            if (action == null) {
+                continue;
+            }
+
+            actions.put(actionKey, action);
+        }
+
+        // Register and schedule actions.
+        for (String actionKey : actions.keySet()) {
+            MiniBox actionParameters = series.actions.get(actionKey);
+            Action action = actions.get(actionKey);
+
+            MiniBox registerBox = actionParameters.filter("(REGISTER)");
+            for (String registerKey : registerBox.getKeys()) {
+                action.register(this, registerKey);
+            }
+
+            action.schedule(schedule);
+        }
     }
 
     @Override
     public final void scheduleComponents() {
         // TODO add component scheduling
+    }
+
+    /**
+     * Inserts a new cell of the given population on the given voxels.
+     *
+     * @param pop the population code
+     * @param voxels the voxels for the new cell, which must be empty and connected
+     * @return the new cell, or {@code null} if the cell could not be inserted
+     */
+    public PottsCell insertCell(int pop, ArrayList<Voxel> voxels) {
+        // 0. There must be at least one voxel.
+        if (voxels.isEmpty()) {
+            LOGGER.info("unable to insert cell, no voxels given");
+            return null;
+        }
+
+        // 0. The population must not use regions.
+        if (cellFactory.hasRegions(pop)) {
+            LOGGER.info("unable to insert cell, population [ " + pop + " ] has regions");
+            return null;
+        }
+
+        // 1. All voxels must be empty.
+        for (Voxel v : voxels) {
+            if (potts.ids[v.z][v.x][v.y] != 0) {
+                LOGGER.info("unable to insert cell, voxel [ " + v + " ] is not empty");
+                return null;
+            }
+        }
+
+        // 2. Build the location.
+        boolean is3D = locationFactory instanceof PottsLocationFactory3D;
+        PottsLocation location = is3D ? new PottsLocation3D(voxels) : new PottsLocation2D(voxels);
+
+        // 3. The voxels must be connected.
+        if (!location.isConnected(random)) {
+            LOGGER.info("unable to insert cell, voxels are not connected");
+            return null;
+        }
+
+        // 4. Take an id. 5. Make the container. 6. Convert to a cell.
+        int newID = getID();
+        CellContainer container = cellFactory.createCellForPopulation(newID, pop);
+        PottsCell cell = (PottsCell) container.convert(cellFactory, location, random);
+
+        // 7. Wire the cell in.
+        grid.addObject(cell, null);
+        potts.register(cell);
+        cell.reset(potts.ids, potts.regions);
+        cell.schedule(schedule);
+
+        return cell;
     }
 
     /**

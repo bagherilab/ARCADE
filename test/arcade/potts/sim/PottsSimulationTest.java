@@ -11,6 +11,7 @@ import org.junit.jupiter.api.Test;
 import sim.engine.Schedule;
 import sim.util.Bag;
 import ec.util.MersenneTwisterFast;
+import arcade.core.agent.action.Action;
 import arcade.core.agent.cell.Cell;
 import arcade.core.agent.cell.CellContainer;
 import arcade.core.env.grid.Grid;
@@ -20,6 +21,7 @@ import arcade.core.sim.Series;
 import arcade.core.sim.output.OutputLoader;
 import arcade.core.sim.output.OutputSaver;
 import arcade.core.util.MiniBox;
+import arcade.potts.agent.action.PottsActionRecruit;
 import arcade.potts.agent.cell.PottsCell;
 import arcade.potts.agent.cell.PottsCellContainer;
 import arcade.potts.agent.cell.PottsCellFactory;
@@ -38,6 +40,7 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.eq;
@@ -53,6 +56,7 @@ import static arcade.core.ARCADETestUtilities.randomDoubleBetween;
 import static arcade.core.ARCADETestUtilities.randomIntBetween;
 import static arcade.core.ARCADETestUtilities.randomSeed;
 import static arcade.core.sim.Series.SEED_OFFSET;
+import static arcade.core.util.MiniBox.TAG_SEPARATOR;
 import static arcade.potts.sim.PottsSeries.TARGET_SEPARATOR;
 
 public class PottsSimulationTest {
@@ -356,6 +360,7 @@ public class PottsSimulationTest {
         PottsSimulationMock sim = new PottsSimulationMock(RANDOM_SEED, seriesZeroPop);
         sim.getSeries().isVis = true;
         sim.getSeries().saver = mock(OutputSaver.class);
+        sim.getSeries().actions = new HashMap<>();
         sim.start();
         assertEquals(1, sim.getID());
         sim.start();
@@ -546,6 +551,7 @@ public class PottsSimulationTest {
     @Test
     public void start_called_callsMethods() {
         Series series = createSeries(new int[0], new String[0]);
+        series.actions = new HashMap<>();
         PottsSimulationMock sim = spy(new PottsSimulationMock(RANDOM_SEED, series));
         doNothing().when(sim).doOutput(anyBoolean());
         sim.start();
@@ -560,6 +566,7 @@ public class PottsSimulationTest {
     @Test
     public void start_isVis_skipsSaver() {
         Series series = createSeries(new int[0], new String[0]);
+        series.actions = new HashMap<>();
         series.saver = mock(OutputSaver.class);
         series.isVis = true;
 
@@ -574,6 +581,7 @@ public class PottsSimulationTest {
     @Test
     public void start_notVis_setsSaver() {
         Series series = createSeries(new int[0], new String[0]);
+        series.actions = new HashMap<>();
         series.saver = mock(OutputSaver.class);
         series.isVis = false;
 
@@ -588,6 +596,7 @@ public class PottsSimulationTest {
     @Test
     public void start_notNull_setsLoader() {
         Series series = createSeries(new int[0], new String[0]);
+        series.actions = new HashMap<>();
         series.loader = mock(OutputLoader.class);
 
         PottsSimulationMock sim = spy(new PottsSimulationMock(RANDOM_SEED, series));
@@ -787,5 +796,180 @@ public class PottsSimulationTest {
         sim.doOutput(false);
         verify(saver, never()).schedule(eq(schedule));
         verify(saver).save((int) time + 1);
+    }
+
+    @Test
+    public void insertCell_occupiedVoxel_returnsNullAndChangesNothing() {
+        Series series = createSeries(new int[] {1}, new String[] {"A"});
+        PottsSimulationMock sim = new PottsSimulationMock(RANDOM_SEED, series);
+        sim.potts = mock(Potts.class);
+        sim.potts.ids = new int[1][5][5];
+        sim.potts.ids[0][2][2] = 7;
+        sim.grid = mock(Grid.class);
+
+        ArrayList<Voxel> voxels = new ArrayList<>();
+        voxels.add(new Voxel(2, 2, 0));
+        voxels.add(new Voxel(2, 3, 0));
+
+        PottsCell cell = sim.insertCell(1, voxels);
+
+        assertNull(cell);
+        assertEquals(7, sim.potts.ids[0][2][2]);
+        assertEquals(0, sim.potts.ids[0][2][3]);
+        verify(sim.grid, never()).addObject(any(), any());
+        assertEquals(1, sim.getID());
+    }
+
+    @Test
+    public void insertCell_emptyVoxels_createsAndSchedulesCell() {
+        Series series = createSeries(new int[] {1}, new String[] {"A"});
+        PottsSimulationMock sim = new PottsSimulationMock(RANDOM_SEED, series);
+        sim.potts = mock(Potts.class);
+        sim.potts.ids = new int[1][5][5];
+        sim.grid = mock(Grid.class);
+
+        // The factory hands out a fake container, which converts to a fake cell.
+        PottsCellContainer container = mock(PottsCellContainer.class);
+        PottsCell cell = mock(PottsCell.class);
+        doReturn(container).when(sim.cellFactory).createCellForPopulation(1, 1);
+        doReturn(cell).when(container).convert(eq(sim.cellFactory), any(), eq(sim.random));
+
+        ArrayList<Voxel> voxels = new ArrayList<>();
+        voxels.add(new Voxel(2, 2, 0));
+        voxels.add(new Voxel(2, 3, 0));
+
+        PottsCell inserted = sim.insertCell(1, voxels);
+
+        assertSame(cell, inserted);
+        verify(sim.grid).addObject(cell, null);
+        verify(sim.potts).register(cell);
+        verify(cell).reset(sim.potts.ids, sim.potts.regions);
+        verify(cell).schedule(sim.getSchedule());
+    }
+
+    @Test
+    public void insertCell_disconnectedVoxels_returnsNull() {
+        Series series = createSeries(new int[] {1}, new String[] {"A"});
+        PottsSimulationMock sim = new PottsSimulationMock(RANDOM_SEED, series);
+        sim.potts = mock(Potts.class);
+        sim.potts.ids = new int[1][5][5];
+        sim.grid = mock(Grid.class);
+
+        PottsCellContainer container = mock(PottsCellContainer.class);
+        PottsCell cell = mock(PottsCell.class);
+        doReturn(container).when(sim.cellFactory).createCellForPopulation(1, 1);
+        doReturn(cell).when(container).convert(eq(sim.cellFactory), any(), eq(sim.random));
+
+        ArrayList<Voxel> voxels = new ArrayList<>();
+        voxels.add(new Voxel(2, 2, 0));
+        voxels.add(new Voxel(3, 3, 0));
+
+        assertNull(sim.insertCell(1, voxels));
+        verify(sim.grid, never()).addObject(any(), any());
+        assertEquals(1, sim.getID());
+    }
+
+    @Test
+    public void insertCell_noVoxels_returnsNull() {
+        Series series = createSeries(new int[] {1}, new String[] {"A"});
+        PottsSimulationMock sim = new PottsSimulationMock(RANDOM_SEED, series);
+        sim.potts = mock(Potts.class);
+        sim.potts.ids = new int[1][5][5];
+        sim.grid = mock(Grid.class);
+
+        PottsCellContainer container = mock(PottsCellContainer.class);
+        PottsCell cell = mock(PottsCell.class);
+        doReturn(container).when(sim.cellFactory).createCellForPopulation(1, 1);
+        doReturn(cell).when(container).convert(eq(sim.cellFactory), any(), eq(sim.random));
+
+        assertNull(sim.insertCell(1, new ArrayList<>()));
+        verify(sim.grid, never()).addObject(any(), any());
+        assertEquals(1, sim.getID());
+    }
+
+    @Test
+    public void insertCell_populationWithRegions_returnsNull() {
+        Series series = createSeries(new int[] {1}, new String[] {"A"});
+        PottsSimulationMock sim = new PottsSimulationMock(RANDOM_SEED, series);
+        sim.potts = mock(Potts.class);
+        sim.potts.ids = new int[1][5][5];
+        sim.grid = mock(Grid.class);
+
+        PottsCellContainer container = mock(PottsCellContainer.class);
+        PottsCell cell = mock(PottsCell.class);
+        doReturn(container).when(sim.cellFactory).createCellForPopulation(1, 1);
+        doReturn(cell).when(container).convert(eq(sim.cellFactory), any(), eq(sim.random));
+        doReturn(true).when(sim.cellFactory).hasRegions(1);
+
+        ArrayList<Voxel> voxels = new ArrayList<>();
+        voxels.add(new Voxel(2, 2, 0));
+
+        assertNull(sim.insertCell(1, voxels));
+        verify(sim.grid, never()).addObject(any(), any());
+        assertEquals(1, sim.getID());
+    }
+
+    @Test
+    public void insertCell_afterExistingIds_usesNextUniqueIds() {
+        Series series = createSeries(new int[] {1}, new String[] {"A"});
+        PottsSimulationMock sim = new PottsSimulationMock(RANDOM_SEED, series);
+        sim.potts = mock(Potts.class);
+        sim.potts.ids = new int[1][5][5];
+        sim.grid = mock(Grid.class);
+        sim.id = 5;
+
+        PottsCellContainer container = mock(PottsCellContainer.class);
+        doReturn(container).when(sim.cellFactory).createCellForPopulation(anyInt(), eq(1));
+        doReturn(mock(PottsCell.class))
+                .when(container)
+                .convert(eq(sim.cellFactory), any(), eq(sim.random));
+
+        ArrayList<Voxel> first = new ArrayList<>();
+        first.add(new Voxel(1, 1, 0));
+        ArrayList<Voxel> second = new ArrayList<>();
+        second.add(new Voxel(3, 3, 0));
+
+        sim.insertCell(1, first);
+        sim.insertCell(1, second);
+
+        verify(sim.cellFactory).createCellForPopulation(6, 1);
+        verify(sim.cellFactory).createCellForPopulation(7, 1);
+    }
+
+    @Test
+    public void scheduleActions_givenAction_createsRegistersAndSchedules() {
+        Series series = createSeries(new int[0], new String[0]);
+        series.actions = new HashMap<>();
+        MiniBox settings = new MiniBox();
+        settings.put("CLASS", "dummy");
+        settings.put("(REGISTER)" + TAG_SEPARATOR + "MAC", "");
+        series.actions.put("I", settings);
+
+        Action action = mock(Action.class);
+        PottsSimulationMock sim =
+                new PottsSimulationMock(RANDOM_SEED, series) {
+                    @Override
+                    public Action makeAction(String actionClass, MiniBox parameters) {
+                        return action;
+                    }
+                };
+
+        sim.scheduleActions();
+        assertSame(action, sim.getAction("I"));
+        verify(action).register(sim, "MAC");
+        verify(action).schedule(sim.getSchedule());
+    }
+
+    @Test
+    public void makeAction_recruitClass_createsRecruitAction() {
+        MiniBox parameters = new MiniBox();
+        parameters.put("R_BASE", 1);
+        parameters.put("SIGNALS", "NONE");
+        parameters.put("K_RECRUIT", 1);
+        parameters.put("D_RECRUIT", 10);
+        parameters.put("MASK", "SUPPLY");
+
+        PottsSimulationMock sim = new PottsSimulationMock(RANDOM_SEED, seriesOnePop);
+        assertTrue(sim.makeAction("recruit", parameters) instanceof PottsActionRecruit);
     }
 }

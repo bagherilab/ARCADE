@@ -8,9 +8,13 @@ import org.xml.sax.Attributes;
 import org.xml.sax.helpers.AttributesImpl;
 import arcade.core.util.Box;
 import arcade.core.util.MiniBox;
-import static org.junit.jupiter.api.Assertions.*;
-import static org.mockito.Mockito.*;
-import static arcade.core.ARCADETestUtilities.*;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.Mockito.CALLS_REAL_METHODS;
+import static org.mockito.Mockito.doReturn;
+import static org.mockito.Mockito.mock;
+import static arcade.core.ARCADETestUtilities.randomIntBetween;
+import static arcade.core.ARCADETestUtilities.randomString;
 import static arcade.core.util.MiniBox.TAG_SEPARATOR;
 import static arcade.potts.sim.PottsSeries.TARGET_SEPARATOR;
 
@@ -524,7 +528,7 @@ public class PottsInputBuilderTest {
         PottsInputBuilder builder = mock(PottsInputBuilder.class, CALLS_REAL_METHODS);
         builder.setupLists = new HashMap<>();
         builder.startElement("", "", "layers", atts());
-        builder.startElement("", "", "layer", atts("id", "PDGF"));
+        builder.startElement("", "", "layer", atts("id", "GF"));
         builder.startElement(
                 "", "", "layer.parameter", atts("id", "INITIAL_CONCENTRATION", "value", "2"));
         builder.startElement(
@@ -537,9 +541,27 @@ public class PottsInputBuilderTest {
         ArrayList<Box> layers = builder.setupLists.get("layers");
         assertEquals(1, layers.size());
         Box layer = layers.get(0);
-        assertEquals("PDGF", layer.getValue("id"));
+        assertEquals("GF", layer.getValue("id"));
         assertTrue(layer.filterTags("PARAMETER").contains("INITIAL_CONCENTRATION"));
         assertTrue(layer.filterTags("PARAMETER").contains("diffuser/DIFFUSIVITY"));
         assertTrue(layer.filterTags("OPERATION").contains("DIFFUSER"));
+    }
+
+    @Test
+    public void startElement_actions_createsActionBoxes() {
+        PottsInputBuilder builder = mock(PottsInputBuilder.class, CALLS_REAL_METHODS);
+        builder.setupLists = new HashMap<>();
+        builder.startElement("", "", "actions", atts());
+        builder.startElement("", "", "action", atts("id", "I", "class", "insert"));
+        builder.startElement("", "", "action.parameter", atts("id", "A", "value", "5"));
+        builder.startElement("", "", "action.register", atts("id", "MAC"));
+
+        ArrayList<Box> actions = builder.setupLists.get("actions");
+        assertEquals(1, actions.size());
+        Box action = actions.get(0);
+        assertEquals("I", action.getValue("id"));
+        assertEquals("insert", action.getValue("class"));
+        assertTrue(action.filterTags("PARAMETER").contains("A"));
+        assertTrue(action.filterTags("REGISTER").contains("MAC"));
     }
 }
