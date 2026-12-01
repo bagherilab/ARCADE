@@ -2,9 +2,7 @@ package arcade.patch.env.component;
 
 import java.util.ArrayList;
 import java.util.HashSet;
-import sim.engine.Schedule;
-import sim.engine.SimState;
-import sim.util.Bag;
+
 import arcade.core.agent.cell.Cell;
 import arcade.core.env.component.Component;
 import arcade.core.env.location.Location;
@@ -14,12 +12,16 @@ import arcade.core.util.Graph;
 import arcade.core.util.MiniBox;
 import arcade.patch.agent.cell.PatchCellCancer;
 import arcade.patch.env.component.PatchComponentSitesGraph.SiteEdge;
-import arcade.patch.env.grid.PatchGrid;
-import arcade.patch.env.location.CoordinateXYZ;
-import arcade.patch.util.PatchEnums.Ordering;
 import static arcade.patch.env.component.PatchComponentSitesGraphUtilities.MINIMUM_WALL_THICKNESS;
 import static arcade.patch.env.component.PatchComponentSitesGraphUtilities.calculateStresses;
 import static arcade.patch.env.component.PatchComponentSitesGraphUtilities.removeEdgeAndPressures;
+import static arcade.patch.env.component.PatchComponentSitesGraphUtilities.updateGraph;
+import arcade.patch.env.grid.PatchGrid;
+import arcade.patch.env.location.CoordinateXYZ;
+import arcade.patch.util.PatchEnums.Ordering;
+import sim.engine.Schedule;
+import sim.engine.SimState;
+import sim.util.Bag;
 
 /**
  * Implementation of {@link Component} for degrading graph edges.
@@ -127,7 +129,9 @@ public class PatchComponentDegrade implements Component {
 
         // If any edges are removed, update the graph edges that are ignored.
         // Otherwise, recalculate calculate stresses.
-        if (!removed) {
+        if (removed) {
+            updateGraph(graph);
+        } else {
             calculateStresses(graph);
         }
     }
