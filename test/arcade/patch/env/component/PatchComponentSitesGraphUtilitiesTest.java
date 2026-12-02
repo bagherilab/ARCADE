@@ -404,6 +404,17 @@ public class PatchComponentSitesGraphUtilitiesTest {
     }
 
     @Test
+    public void scorePath_calledWithLength_returnsEdgeCount() {
+        ArrayList<SiteEdge> path = new ArrayList<>();
+        path.add(edgeA4);
+        path.add(edge45);
+        path.add(edge52);
+
+        assertEquals(
+                3.0, PatchComponentSitesGraphUtilities.scorePath(path, SelectionCriterion.LENGTH));
+    }
+
+    @Test
     public void isNonBranching_calledForPipelineNode_returnsTrue() {
         assertTrue(sites.isNonBranching(node1));
         assertTrue(sites.isNonBranching(node4));

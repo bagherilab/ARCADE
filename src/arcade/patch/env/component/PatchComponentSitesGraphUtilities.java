@@ -33,7 +33,10 @@ abstract class PatchComponentSitesGraphUtilities {
         RADIUS,
 
         /** Paths with the largest wall thickness. */
-        THICKNESS
+        THICKNESS,
+
+        /** Paths with the largest number of edges. */
+        LENGTH
     }
 
     /** Calculation types. */
@@ -1136,6 +1139,8 @@ abstract class PatchComponentSitesGraphUtilities {
                 return averageRadius(path);
             case THICKNESS:
                 return averageThickness(path);
+            case LENGTH:
+                return path.size();
             default:
                 return 0;
         }
