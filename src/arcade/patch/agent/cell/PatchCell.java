@@ -12,6 +12,7 @@ import arcade.core.agent.cell.CellState;
 import arcade.core.agent.module.Module;
 import arcade.core.agent.process.Process;
 import arcade.core.agent.process.ProcessDomain;
+import arcade.core.env.lattice.Lattice;
 import arcade.core.env.location.Location;
 import arcade.core.sim.Simulation;
 import arcade.core.util.GrabBag;
@@ -32,6 +33,7 @@ import arcade.patch.agent.process.PatchProcessSignaling;
 import arcade.patch.env.grid.PatchGrid;
 import arcade.patch.env.location.PatchLocation;
 import arcade.patch.util.PatchEnums;
+
 import static arcade.patch.util.PatchEnums.Domain;
 import static arcade.patch.util.PatchEnums.Flag;
 import static arcade.patch.util.PatchEnums.Ordering;
@@ -445,18 +447,36 @@ public abstract class PatchCell implements Cell {
         double currR = location.getPlanarDistance();
         int[] inds = new int[3];
         double[] scores = new double[3];
+        double ecmBlockThreshold = parameters.getDouble("ECM_BLOCK_THRESHOLD");
+        Lattice ecmLattice =
+                ecmBlockThreshold > 0 ? sim.getLattice("ECM_DENSITY") : null;
 
         // Check each free location for glucose and track the location with the
         // highest glucose concentration.
         if (locs.size() > 0) {
             for (int i = 0; i < locs.numObjs; i++) {
                 PatchLocation loc = (PatchLocation) (locs.get(i));
+
+                // Get ECM density at candidate location.
+                double ecmDensity =
+                        ecmLattice != null ? ecmLattice.getAverageValue(loc) : 0.0;
+
+                // Skip locations that exceed the ECM blocking threshold.
+                if (ecmBlockThreshold > 0 && ecmDensity >= ecmBlockThreshold) {
+                    continue;
+                }
+
                 // Calculate score by introducing error to the location check
                 // and adding affinity to move toward center.
                 double normConc = sim.getLattice("GLUCOSE").getAverageValue(location) / maxGlucose;
                 double gluc = (accuracy * normConc + (1 - accuracy) * random.nextDouble());
                 double dist = ((currR - loc.getPlanarDistance()) + 1) / 2.0;
                 double score = affinity * dist + (1 - affinity) * gluc;
+
+                // Scale destination preference by local ECM density.
+                if (ecmBlockThreshold > 0) {
+                    score *= (1.0 - ecmDensity / ecmBlockThreshold);
+                }
 
                 // Determine index for z position of location.
                 // 0: same z, 1: z + 1, 2: z - 1
