@@ -51,7 +51,7 @@
     <!-- migration module parameters -->
     <population.module module="migration" id="MIGRATION_RATE" value="0.24" unit="um/min" description="cell migration rate" />
     <population.module module="migration" id="ECM_MIGRATION_K" value="0.5" description="ECM density at which migration rate is reduced to half its baseline value" />
-<population.module module="migration" id="ECM_MIGRATION_N" value="1.0" description="Hill coefficient controlling the steepness of ECM-dependent migration reduction" />
+    <population.module module="migration" id="ECM_MIGRATION_N" value="1.0" description="Hill coefficient controlling the steepness of ECM-dependent migration reduction" />
 
     <!-- apoptosis module parameters -->
     <population.module module="apoptosis" id="DEATH_DURATION" value="1080" unit="min" description="time required for cell death" />
