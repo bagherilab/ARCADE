@@ -6,6 +6,7 @@ import arcade.core.util.Parameters;
 import arcade.patch.agent.cell.PatchCell;
 import arcade.patch.agent.cell.PatchCellCART;
 import arcade.patch.env.location.PatchLocation;
+
 import static arcade.patch.util.PatchEnums.State;
 
 /**
@@ -23,7 +24,7 @@ public class PatchModuleMigration extends PatchModule {
     private final double migrationRate;
 
     /** Time required for cell migration [min]. */
-    private final double movementDuration;
+    private double movementDuration = Double.NaN;
 
     /**
      * Creates a migration {@link PatchModule} for the given cell.
@@ -42,11 +43,29 @@ public class PatchModuleMigration extends PatchModule {
         // Set loaded parameters.
         Parameters parameters = cell.getParameters();
         migrationRate = parameters.getDouble("migration/MIGRATION_RATE");
-        movementDuration = Math.round(location.getCoordinateSize() / migrationRate);
     }
 
     @Override
     public void step(MersenneTwisterFast random, Simulation sim) {
+
+        // Calculate ECM-adjusted migration duration when migration begins.
+        if (Double.isNaN(movementDuration)) {
+            double ecmDensity = sim.getLattice("ECM_DENSITY").getAverageValue(location);
+
+            Parameters parameters = cell.getParameters();
+            double k = parameters.getDouble("migration/ECM_MIGRATION_K");
+            double n = parameters.getDouble("migration/ECM_MIGRATION_N");
+
+            double rateFactor =
+                ecmDensity <= 0
+                        ? 1.0
+                        : 1.0 / (1.0 + Math.pow(ecmDensity / k, n));
+
+            double adjustedMigrationRate = migrationRate * rateFactor;
+            movementDuration = Math.round(location.getCoordinateSize() / adjustedMigrationRate);
+
+        }
+
         if (ticker > movementDuration) {
             PatchLocation newLocation = cell.selectBestLocation(sim, random);
             if (newLocation == null) {

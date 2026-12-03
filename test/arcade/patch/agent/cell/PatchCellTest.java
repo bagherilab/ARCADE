@@ -19,6 +19,7 @@ import arcade.patch.sim.PatchSimulation;
 import arcade.patch.util.PatchEnums;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.Mockito.*;
 import static arcade.core.ARCADETestUtilities.*;
 import static arcade.patch.util.PatchEnums.State;
@@ -35,6 +36,8 @@ public class PatchCellTest {
     static PatchProcessSignaling signalingMock;
 
     static PatchGrid gridMock;
+
+    static PatchLattice ecmLatticeMock;
 
     static MersenneTwisterFast randomMock;
 
@@ -101,6 +104,9 @@ public class PatchCellTest {
         signalingMock = mock(PatchProcessSignaling.class);
         gridMock = mock(PatchGrid.class);
         doReturn(gridMock).when(simMock).getGrid();
+        ecmLatticeMock = mock(PatchLattice.class);
+        doReturn(0.0).when(ecmLatticeMock).getAverageValue(any(Location.class));
+        doReturn(ecmLatticeMock).when(simMock).getLattice("ECM_DENSITY");
         randomMock = mock(MersenneTwisterFast.class);
     }
 
@@ -156,6 +162,7 @@ public class PatchCellTest {
         doReturn(0).when(parametersMock).getInt(any(String.class));
         doReturn(2.0).when(parametersMock).getDouble("migration/MIGRATION_RATE");
         doReturn(2.0).when(locationMock).getCoordinateSize();
+        doReturn(0.0).when(ecmLatticeMock).getAverageValue(locationMock);
 
         PatchLocation newLocation = mock(PatchLocation.class);
 
@@ -168,6 +175,7 @@ public class PatchCellTest {
         verify(gridMock, never()).moveObject(cell, locationMock, newLocation);
 
         cell.module.step(randomMock, simMock);
+        verify(cell).selectBestLocation(simMock, randomMock);
         verify(gridMock).moveObject(cell, locationMock, newLocation);
         assertEquals(State.UNDEFINED, cell.getState());
     }
@@ -961,5 +969,121 @@ public class PatchCellTest {
         PatchLocation bestLocation = cell.selectBestLocation(simMock, randomMock);
 
         assertEquals(bestLocation, higherLocation);
+    }
+
+    @Test
+    public void selectBestLocation_locationAboveECMThreshold_isExcluded() {
+        doReturn(0.0).when(parametersMock).getDouble(any(String.class));
+        doReturn(0).when(parametersMock).getInt(any(String.class));
+        doReturn(1.0).when(parametersMock).getDouble("ECM_BLOCK_THRESHOLD");
+        doReturn(0.0).when(parametersMock).getDouble("AFFINITY");
+        doReturn(0.0).when(parametersMock).getDouble("ACCURACY");
+        doReturn(0.5).when(randomMock).nextDouble();
+
+        PatchLattice glucoseLattice = mock(PatchLattice.class);
+        MiniBox boxMock = mock(MiniBox.class);
+        doReturn(boxMock).when(glucoseLattice).getParameters();
+        doReturn(glucoseLattice).when(simMock).getLattice("GLUCOSE");
+        doReturn(100.0).when(boxMock).getDouble("generator/CONCENTRATION");
+        doReturn(50.0).when(glucoseLattice).getAverageValue(locationMock);
+
+        PatchCell cell = spy(new PatchCellMock(baseContainer, locationMock, parametersMock));
+
+        PatchLocation blockedLocation = mock(PatchLocation.class);
+        PatchLocation accessibleLocation = mock(PatchLocation.class);
+
+        doReturn(1).when(locationMock).getPlanarIndex();
+        doReturn(1).when(blockedLocation).getPlanarIndex();
+        doReturn(1).when(accessibleLocation).getPlanarIndex();
+
+        doReturn(5.0).when(locationMock).getPlanarDistance();
+        doReturn(5.0).when(blockedLocation).getPlanarDistance();
+        doReturn(5.0).when(accessibleLocation).getPlanarDistance();
+
+        doReturn(1.0).when(ecmLatticeMock).getAverageValue(blockedLocation);
+        doReturn(0.5).when(ecmLatticeMock).getAverageValue(accessibleLocation);
+
+        Bag locations = new Bag();
+        locations.add(blockedLocation);
+        locations.add(accessibleLocation);
+
+        doReturn(locations).when(cell).findFreeLocations(simMock);
+
+        PatchLocation bestLocation = cell.selectBestLocation(simMock, randomMock);
+
+        assertEquals(accessibleLocation, bestLocation);
+    }
+
+    @Test
+    public void selectBestLocation_prefersLowerECMDensity() {
+        doReturn(0.0).when(parametersMock).getDouble(any(String.class));
+        doReturn(0).when(parametersMock).getInt(any(String.class));
+        doReturn(1.0).when(parametersMock).getDouble("ECM_BLOCK_THRESHOLD");
+        doReturn(0.0).when(parametersMock).getDouble("AFFINITY");
+        doReturn(0.0).when(parametersMock).getDouble("ACCURACY");
+        doReturn(0.5).when(randomMock).nextDouble();
+
+        PatchLattice glucoseLattice = mock(PatchLattice.class);
+        MiniBox boxMock = mock(MiniBox.class);
+        doReturn(boxMock).when(glucoseLattice).getParameters();
+        doReturn(glucoseLattice).when(simMock).getLattice("GLUCOSE");
+        doReturn(100.0).when(boxMock).getDouble("generator/CONCENTRATION");
+        doReturn(50.0).when(glucoseLattice).getAverageValue(locationMock);
+
+        PatchCell cell = spy(new PatchCellMock(baseContainer, locationMock, parametersMock));
+
+        PatchLocation lowDensityLocation = mock(PatchLocation.class);
+        PatchLocation highDensityLocation = mock(PatchLocation.class);
+
+        doReturn(1).when(locationMock).getPlanarIndex();
+        doReturn(1).when(lowDensityLocation).getPlanarIndex();
+        doReturn(1).when(highDensityLocation).getPlanarIndex();
+
+        doReturn(5.0).when(locationMock).getPlanarDistance();
+        doReturn(5.0).when(lowDensityLocation).getPlanarDistance();
+        doReturn(5.0).when(highDensityLocation).getPlanarDistance();
+
+        doReturn(0.2).when(ecmLatticeMock).getAverageValue(lowDensityLocation);
+        doReturn(0.8).when(ecmLatticeMock).getAverageValue(highDensityLocation);
+
+        Bag locations = new Bag();
+        locations.add(highDensityLocation);
+        locations.add(lowDensityLocation);
+
+        doReturn(locations).when(cell).findFreeLocations(simMock);
+
+        PatchLocation bestLocation = cell.selectBestLocation(simMock, randomMock);
+
+        assertEquals(lowDensityLocation, bestLocation);
+    }
+
+    @Test
+    public void setState_migrationWithECM_reducesMigrationRate() {
+        doReturn(0.0).when(parametersMock).getDouble(any(String.class));
+        doReturn(0).when(parametersMock).getInt(any(String.class));
+
+        doReturn(2.0).when(parametersMock).getDouble("migration/MIGRATION_RATE");
+        doReturn(0.5).when(parametersMock).getDouble("migration/ECM_MIGRATION_K");
+        doReturn(1.0).when(parametersMock).getDouble("migration/ECM_MIGRATION_N");
+
+        doReturn(2.0).when(locationMock).getCoordinateSize();
+        doReturn(0.5).when(ecmLatticeMock).getAverageValue(locationMock);
+
+        PatchLocation newLocation = mock(PatchLocation.class);
+
+        PatchCell cell = spy(new PatchCellMock(baseContainer, locationMock, parametersMock));
+        doReturn(newLocation).when(cell).selectBestLocation(simMock, randomMock);
+
+        cell.setState(State.MIGRATORY);
+
+        cell.module.step(randomMock, simMock);
+        cell.module.step(randomMock, simMock);
+        cell.module.step(randomMock, simMock);
+
+        verify(gridMock, never()).moveObject(cell, locationMock, newLocation);
+
+        cell.module.step(randomMock, simMock);
+
+        verify(gridMock).moveObject(cell, locationMock, newLocation);
     }
 }
