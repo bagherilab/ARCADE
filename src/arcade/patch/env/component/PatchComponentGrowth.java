@@ -299,7 +299,7 @@ public class PatchComponentGrowth implements Component {
             }
         }
 
-        boolean addFlag = propogateEdges();
+        boolean addFlag = propogateEdges(random);
         if (addFlag) {
             for (SiteNode sproutNode : angiogenicNodeMap.keySet()) {
                 if (keyNodesToRemove.contains(sproutNode)) {
@@ -441,7 +441,7 @@ public class PatchComponentGrowth implements Component {
      *
      * @return {@code true} if an angiogenic edge becomes perfused, {@code false} otherwise
      */
-    private boolean propogateEdges() {
+    private boolean propogateEdges(MersenneTwisterFast random) {
         boolean addFlag = false;
         addTemporaryEdges();
 
@@ -457,6 +457,22 @@ public class PatchComponentGrowth implements Component {
 
             if (!edgeList.isEmpty()) {
                 tipNode = edgeList.get(edgeList.size() - 1).getTo();
+
+                EnumMap<EdgeDirection, ArrayList<Double>> vegfMap =
+                        buildDirectionalSpanMap(vegfLattice, tipNode);
+                if (averageDirectionalMap(vegfMap) > vegfThreshold) {
+                    SiteEdge tipEdge = edgeList.get(edgeList.size() - 1);
+                    vegfMap.remove(
+                            sites.graphFactory.getOppositeDirection(tipEdge, DEFAULT_EDGE_LEVEL));
+
+                    if (vegfMap.isEmpty()) {
+                        continue;
+                    }
+
+                    EnumMap<EdgeDirection, Double> vegfAverages = getDirectionalAverages(vegfMap);
+
+                    tipNode.sproutDir = performWalk(random, tipNode, vegfAverages);
+                }
             } else {
                 tipNode = sprout;
             }
@@ -465,7 +481,10 @@ public class PatchComponentGrowth implements Component {
                 continue;
             }
 
-            newEdge = createNewEdge(sprout.sproutDir, tipNode);
+            if (tipNode.sproutDir == null || tipNode.sproutDir == EdgeDirection.UNDEFINED) {
+                continue;
+            }
+            newEdge = createNewEdge(tipNode.sproutDir, tipNode);
 
             if (edgeList.size() == maxEdges || newEdge == null) {
                 keyNodesToRemove.add(sprout);
@@ -590,12 +609,18 @@ public class PatchComponentGrowth implements Component {
     /**
      * Creates a temporary version of the graph that contains all the proposed edges from the
      * angiogenic node map.
+     *
+     * <p>Edges that already exist in the graph (same endpoints) are skipped so temporary add/remove
+     * cannot collide with permanent vessel edges via {@link SiteEdge#equals}.
      */
     private void addTemporaryEdges() {
         for (Map.Entry<SiteNode, ArrayList<SiteEdge>> entry : angiogenicNodeMap.entrySet()) {
-            ArrayList<SiteEdge> edgeList = entry.getValue();
-            tempEdges.addAll(edgeList);
-            addEdgeList(edgeList);
+            for (SiteEdge edge : entry.getValue()) {
+                if (!graph.contains(edge)) {
+                    graph.addEdge(edge);
+                    tempEdges.add(edge);
+                }
+            }
         }
     }
 
@@ -1333,11 +1358,15 @@ public class PatchComponentGrowth implements Component {
     /**
      * Private helper function for adding an edge list to the graph.
      *
+     * <p>Skips edges that already exist (same endpoints) so duplicates are never inserted.
+     *
      * @param list {@link ArrayList} of {@link SiteEdge}s to add to the graph
      */
     private void addEdgeList(ArrayList<SiteEdge> list) {
         for (SiteEdge edge : list) {
-            graph.addEdge(edge);
+            if (!graph.contains(edge)) {
+                graph.addEdge(edge);
+            }
         }
     }
 
@@ -1367,6 +1396,9 @@ public class PatchComponentGrowth implements Component {
                 }
 
                 edge = new SiteEdge(node, existing, DEFAULT_EDGE_TYPE, DEFAULT_EDGE_LEVEL);
+                if (graph.contains(edge)) {
+                    return null;
+                }
                 edge.isAnastomotic = true;
                 return edge;
             }
