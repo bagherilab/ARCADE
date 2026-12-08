@@ -21,9 +21,10 @@ public class Parameters {
     final HashMap<String, Distribution> distributions;
 
     /**
-     * Parent parameters to rebase from, for distributions not yet built ({@code null} if eager).
+     * Parent cell parameters to rebase each unbuilt distribution from, by key ({@code null} if
+     * eager).
      */
-    final HashMap<String, Parameters> pendingParents;
+    final HashMap<String, Parameters> rebaseSources;
 
     /** Random number generator for building distributions on first read ({@code null} if eager). */
     final MersenneTwisterFast random;
@@ -44,7 +45,7 @@ public class Parameters {
             MiniBox popParameters, Parameters cellParameters, MersenneTwisterFast random) {
         this.popParameters = popParameters;
         distributions = new HashMap<>();
-        this.pendingParents = null;
+        this.rebaseSources = null;
         this.random = null;
 
         MiniBox distributionsBox = popParameters.filter("(DISTRIBUTION)");
@@ -81,17 +82,17 @@ public class Parameters {
      */
     public static Parameters lazy(
             MiniBox popParameters, Parameters cellParameters, MersenneTwisterFast random) {
-        HashMap<String, Parameters> pendingParents = new HashMap<>();
+        HashMap<String, Parameters> rebaseSources = new HashMap<>();
 
         if (cellParameters != null) {
             for (String key : popParameters.filter("(DISTRIBUTION)").getKeys()) {
                 if (cellParameters.hasDistribution(key)) {
-                    pendingParents.put(key, cellParameters);
+                    rebaseSources.put(key, cellParameters);
                 }
             }
         }
 
-        return new Parameters(popParameters, random, pendingParents);
+        return new Parameters(popParameters, random, rebaseSources);
     }
 
     /**
@@ -99,15 +100,15 @@ public class Parameters {
      *
      * @param popParameters the cell population parameters
      * @param random the random number generator
-     * @param pendingParents the parent parameters for each inherited distribution key
+     * @param rebaseSources the parent parameters for each inherited distribution key
      */
     private Parameters(
             MiniBox popParameters,
             MersenneTwisterFast random,
-            HashMap<String, Parameters> pendingParents) {
+            HashMap<String, Parameters> rebaseSources) {
         this.popParameters = popParameters;
         this.distributions = new HashMap<>();
-        this.pendingParents = pendingParents;
+        this.rebaseSources = rebaseSources;
         this.random = random;
     }
 
@@ -134,7 +135,7 @@ public class Parameters {
         }
 
         Distribution distribution;
-        Parameters parent = pendingParents.remove(key);
+        Parameters parent = rebaseSources.remove(key);
 
         if (parent != null) {
             parent.build(key);
