@@ -3,9 +3,8 @@ package arcade.core.util;
 import java.security.InvalidParameterException;
 import java.util.HashMap;
 import java.util.HashSet;
-
-import arcade.core.util.distributions.Distribution;
 import ec.util.MersenneTwisterFast;
+import arcade.core.util.distributions.Distribution;
 
 /**
  * Container for parameters and parameter distributions.

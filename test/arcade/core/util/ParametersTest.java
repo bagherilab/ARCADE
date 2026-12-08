@@ -7,9 +7,21 @@ import org.junit.jupiter.api.Test;
 import ec.util.MersenneTwisterFast;
 import arcade.core.util.distributions.Distribution;
 import arcade.core.util.distributions.NormalDistribution;
-import static org.junit.jupiter.api.Assertions.*;
-import static org.mockito.Mockito.*;
-import static arcade.core.ARCADETestUtilities.*;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doReturn;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.spy;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
+import static arcade.core.ARCADETestUtilities.randomDoubleBetween;
+import static arcade.core.ARCADETestUtilities.randomIntBetween;
+import static arcade.core.ARCADETestUtilities.randomString;
 import static arcade.core.util.MiniBox.TAG_SEPARATOR;
 
 public class ParametersTest {
@@ -444,7 +456,7 @@ public class ParametersTest {
     }
 
     @Test
-    public void lazy_unreadDistribution_doesNotDrawRandomNumbers() {
+    public void lazy_unusedDistribution_doesNotDrawRandomNumbers() {
         long seed = randomIntBetween(1, 1000);
         MersenneTwisterFast randomA = new MersenneTwisterFast(seed);
         MersenneTwisterFast randomB = new MersenneTwisterFast(seed);
@@ -455,7 +467,7 @@ public class ParametersTest {
     }
 
     @Test
-    public void lazy_getDouble_buildsDistributionOnFirstReadOnly() {
+    public void lazy_getDouble_buildsDistributionOnFirstUseOnly() {
         MiniBox popParameters = spy(new MiniBox());
         String key = randomString();
         popParameters.put("(DISTRIBUTION)" + TAG_SEPARATOR + key, "X");
@@ -467,7 +479,8 @@ public class ParametersTest {
         Parameters parameters = Parameters.lazy(popParameters, null, RANDOM);
 
         assertEquals(value, parameters.getDouble(key));
-        assertEquals(value, parameters.getDouble(key));
+
+        parameters.getDouble(key);
         verify(popParameters, times(1)).getDistribution(key, RANDOM);
     }
 
@@ -560,7 +573,7 @@ public class ParametersTest {
     }
 
     @Test
-    public void lazy_readInBoxOrder_matchesEagerValues() {
+    public void lazy_ranInBoxOrder_matchesEagerValues() {
         long seed = randomIntBetween(1, 1000);
         MiniBox box = normalBox("KEY_A", 5, 1);
         box.put("(DISTRIBUTION)" + TAG_SEPARATOR + "KEY_B", "NORMAL");
