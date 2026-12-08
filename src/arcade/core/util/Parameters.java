@@ -3,22 +3,15 @@ package arcade.core.util;
 import java.security.InvalidParameterException;
 import java.util.HashMap;
 import java.util.HashSet;
-import ec.util.MersenneTwisterFast;
+
 import arcade.core.util.distributions.Distribution;
+import ec.util.MersenneTwisterFast;
 
 /**
  * Container for parameters and parameter distributions.
  *
  * <p>{@code Parameters} objects contain a {@link MiniBox} of population parameters along with
  * parameter distributions. Utility methods are provided to return parameters as specific types.
- *
- * <p>Distributions are built either eagerly (constructor: every distribution parameter is built,
- * and draws from the random number generator, when the instance is created) or lazily ({@link
- * #lazy}: each distribution is built on first read). {@code potts} cells use lazy parameters;
- * {@code patch} cells use eager parameters. To switch a model to lazy parameters, replace {@code
- * new Parameters(...)} with {@code Parameters.lazy(...)} where its cells are created (for {@code
- * patch}: {@code PatchCellFactory} and {@code PatchCellContainer}). This changes that model's exact
- * outputs for a given seed once, because draws move from cell creation to first read.
  */
 public class Parameters {
     /** Population parameters. */
