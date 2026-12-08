@@ -40,6 +40,12 @@ Valid distributions include:
 `BERNOULLI`
 : Bernoulli distribution with probability of success `PROBABILITY`
 
+In `potts` simulations, a cell builds a distribution parameter, and draws its value, only the first time the
+parameter is used at runtime. A distribution parameter that a cell never uses (for example, a module default used only by
+another cell class) does not draw from the random number generator, so adding one does not change other
+simulations run with the same seed. A daughter cell's value is drawn around its parent's value, as before.
+`patch` simulations still build every distribution parameter when the cell is created.
+
 ### Example: Modifying population parameters
 
 _The critical volume parameter is set to the new value 2000._
