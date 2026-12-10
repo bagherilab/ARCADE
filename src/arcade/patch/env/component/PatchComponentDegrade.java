@@ -13,11 +13,14 @@ import arcade.core.sim.Simulation;
 import arcade.core.util.Graph;
 import arcade.core.util.MiniBox;
 import arcade.patch.agent.cell.PatchCellCancer;
+import arcade.patch.env.component.PatchComponentSitesGraph.SiteEdge;
 import arcade.patch.env.grid.PatchGrid;
 import arcade.patch.env.location.CoordinateXYZ;
-import static arcade.patch.env.component.PatchComponentSitesGraph.SiteEdge;
+import arcade.patch.util.PatchEnums.Ordering;
 import static arcade.patch.env.component.PatchComponentSitesGraphUtilities.MINIMUM_WALL_THICKNESS;
-import static arcade.patch.util.PatchEnums.Ordering;
+import static arcade.patch.env.component.PatchComponentSitesGraphUtilities.calculateStresses;
+import static arcade.patch.env.component.PatchComponentSitesGraphUtilities.removeEdgeAndPressures;
+import static arcade.patch.env.component.PatchComponentSitesGraphUtilities.updateGraph;
 
 /**
  * Implementation of {@link Component} for degrading graph edges.
@@ -114,9 +117,7 @@ public class PatchComponentDegrade implements Component {
 
                     if (edge.wall <= MINIMUM_WALL_THICKNESS
                             && (edge.shear < shearThreshold || Double.isNaN(edge.shear))) {
-                        graph.removeEdge(edge);
-                        edge.getFrom().pressure = Double.NaN;
-                        edge.getTo().pressure = Double.NaN;
+                        removeEdgeAndPressures(graph, edge);
                         removed = true;
                     }
 
@@ -128,9 +129,9 @@ public class PatchComponentDegrade implements Component {
         // If any edges are removed, update the graph edges that are ignored.
         // Otherwise, recalculate calculate stresses.
         if (removed) {
-            PatchComponentSitesGraphUtilities.updateGraph(graph);
+            updateGraph(graph);
         } else {
-            PatchComponentSitesGraphUtilities.calculateStresses(graph);
+            calculateStresses(graph);
         }
     }
 }
