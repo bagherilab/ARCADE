@@ -20,6 +20,15 @@ public class Parameters {
     final HashMap&lt;String, Distribution&gt; distributions;
 
     /**
+     * Parent cell parameters to rebase each unbuilt distribution from, by key ({@code null} if
+     * eager).
+     */
+    final HashMap&lt;String, Parameters&gt; rebaseSources;
+
+    /** Random number generator for building distributions on first read ({@code null} if eager). */
+    final MersenneTwisterFast random;
+
+    /**
      * Creates a cell {@code Parameters} instance.
      *
      * &lt;p&gt;Parameters with distributions are tagged as {@code DISTRIBUTION} in the population
@@ -32,23 +41,110 @@ public class Parameters {
      * @param random the random number generator
      */
     public Parameters(
-<span class="fc" id="L35">            MiniBox popParameters, Parameters cellParameters, MersenneTwisterFast random) {</span>
-<span class="fc" id="L36">        this.popParameters = popParameters;</span>
-<span class="fc" id="L37">        distributions = new HashMap&lt;&gt;();</span>
+<span class="fc" id="L44">            MiniBox popParameters, Parameters cellParameters, MersenneTwisterFast random) {</span>
+<span class="fc" id="L45">        this.popParameters = popParameters;</span>
+<span class="fc" id="L46">        distributions = new HashMap&lt;&gt;();</span>
+<span class="fc" id="L47">        this.rebaseSources = null;</span>
+<span class="fc" id="L48">        this.random = null;</span>
 
-<span class="fc" id="L39">        MiniBox distributionsBox = popParameters.filter(&quot;(DISTRIBUTION)&quot;);</span>
-<span class="fc bfc" id="L40" title="All 2 branches covered.">        for (String key : distributionsBox.getKeys()) {</span>
+<span class="fc" id="L50">        MiniBox distributionsBox = popParameters.filter(&quot;(DISTRIBUTION)&quot;);</span>
+<span class="fc bfc" id="L51" title="All 2 branches covered.">        for (String key : distributionsBox.getKeys()) {</span>
             Distribution distribution;
 
-<span class="fc bfc" id="L43" title="All 4 branches covered.">            if (cellParameters != null &amp;&amp; cellParameters.distributions.containsKey(key)) {</span>
-<span class="fc" id="L44">                distribution = cellParameters.distributions.get(key).rebase(random);</span>
+<span class="fc bfc" id="L54" title="All 4 branches covered.">            if (cellParameters != null &amp;&amp; cellParameters.distributions.containsKey(key)) {</span>
+<span class="fc" id="L55">                distribution = cellParameters.distributions.get(key).rebase(random);</span>
             } else {
-<span class="fc" id="L46">                distribution = popParameters.getDistribution(key, random);</span>
+<span class="fc" id="L57">                distribution = popParameters.getDistribution(key, random);</span>
             }
 
-<span class="fc" id="L49">            distributions.put(key, distribution);</span>
-<span class="fc" id="L50">        }</span>
-<span class="fc" id="L51">    }</span>
+<span class="fc" id="L60">            distributions.put(key, distribution);</span>
+<span class="fc" id="L61">        }</span>
+<span class="fc" id="L62">    }</span>
+
+    /**
+     * Creates a cell {@code Parameters} instance that builds distributions lazily.
+     *
+     * &lt;p&gt;No {@link Distribution} is built, and no random number is drawn, until a parameter is
+     * first read with {@link #getDouble}, {@link #getInt}, or {@link #getDistribution}. A
+     * distribution parameter that is never read never touches the random number generator, so
+     * adding distribution-valued defaults does not change simulations that do not use them.
+     *
+     * &lt;p&gt;If a parent cell parameters is passed and has a distribution for a key, the parent is kept
+     * for that key. On first read, the parent's distribution is built (if it is not already) and
+     * rebased, so the cell gets the same values as in eager mode. Only the timing of the draws
+     * changes.
+     *
+     * @param popParameters the cell population parameters
+     * @param cellParameters the parent cell parameters
+     * @param random the random number generator
+     * @return the lazy parameters instance
+     */
+    public static Parameters lazy(
+            MiniBox popParameters, Parameters cellParameters, MersenneTwisterFast random) {
+<span class="fc" id="L84">        HashMap&lt;String, Parameters&gt; rebaseSources = new HashMap&lt;&gt;();</span>
+
+<span class="fc bfc" id="L86" title="All 2 branches covered.">        if (cellParameters != null) {</span>
+<span class="fc bfc" id="L87" title="All 2 branches covered.">            for (String key : popParameters.filter(&quot;(DISTRIBUTION)&quot;).getKeys()) {</span>
+<span class="fc bfc" id="L88" title="All 2 branches covered.">                if (cellParameters.hasDistribution(key)) {</span>
+<span class="fc" id="L89">                    rebaseSources.put(key, cellParameters);</span>
+                }
+<span class="fc" id="L91">            }</span>
+        }
+
+<span class="fc" id="L94">        return new Parameters(popParameters, random, rebaseSources);</span>
+    }
+
+    /**
+     * Creates a lazy cell {@code Parameters} instance (see {@link #lazy}).
+     *
+     * @param popParameters the cell population parameters
+     * @param random the random number generator
+     * @param rebaseSources the parent parameters for each inherited distribution key
+     */
+    private Parameters(
+            MiniBox popParameters,
+            MersenneTwisterFast random,
+<span class="fc" id="L107">            HashMap&lt;String, Parameters&gt; rebaseSources) {</span>
+<span class="fc" id="L108">        this.popParameters = popParameters;</span>
+<span class="fc" id="L109">        this.distributions = new HashMap&lt;&gt;();</span>
+<span class="fc" id="L110">        this.rebaseSources = rebaseSources;</span>
+<span class="fc" id="L111">        this.random = random;</span>
+<span class="fc" id="L112">    }</span>
+
+    /**
+     * Checks if the given key is a distribution parameter (built or not yet built).
+     *
+     * @param key the parameter key
+     * @return {@code true} if the key has a distribution, {@code false} otherwise
+     */
+    boolean hasDistribution(String key) {
+<span class="pc bpc" id="L121" title="1 of 4 branches missed.">        return distributions.containsKey(key)</span>
+                || (random != null
+<span class="fc bfc" id="L123" title="All 2 branches covered.">                        &amp;&amp; popParameters.contains(&quot;(DISTRIBUTION)&quot; + MiniBox.TAG_SEPARATOR + key));</span>
+    }
+
+    /**
+     * Builds the distribution for the given key, if lazy and not yet built.
+     *
+     * @param key the parameter key
+     */
+    private void build(String key) {
+<span class="fc bfc" id="L132" title="All 6 branches covered.">        if (random == null || distributions.containsKey(key) || !hasDistribution(key)) {</span>
+<span class="fc" id="L133">            return;</span>
+        }
+
+        Distribution distribution;
+<span class="fc" id="L137">        Parameters parent = rebaseSources.remove(key);</span>
+
+<span class="fc bfc" id="L139" title="All 2 branches covered.">        if (parent != null) {</span>
+<span class="fc" id="L140">            parent.build(key);</span>
+<span class="fc" id="L141">            distribution = parent.distributions.get(key).rebase(random);</span>
+        } else {
+<span class="fc" id="L143">            distribution = popParameters.getDistribution(key, random);</span>
+        }
+
+<span class="fc" id="L146">        distributions.put(key, distribution);</span>
+<span class="fc" id="L147">    }</span>
 
     /**
      * Gets the parameter value as a double.
@@ -60,12 +156,13 @@ public class Parameters {
      * @return the parameter value as a double
      */
     public double getDouble(String key) {
-<span class="fc bfc" id="L63" title="All 2 branches covered.">        if (distributions.containsKey(key)) {</span>
-<span class="fc" id="L64">            return distributions.get(key).getDoubleValue();</span>
-<span class="fc bfc" id="L65" title="All 2 branches covered.">        } else if (popParameters.contains(key)) {</span>
-<span class="fc" id="L66">            return popParameters.getDouble(key);</span>
+<span class="fc" id="L159">        build(key);</span>
+<span class="fc bfc" id="L160" title="All 2 branches covered.">        if (distributions.containsKey(key)) {</span>
+<span class="fc" id="L161">            return distributions.get(key).getDoubleValue();</span>
+<span class="fc bfc" id="L162" title="All 2 branches covered.">        } else if (popParameters.contains(key)) {</span>
+<span class="fc" id="L163">            return popParameters.getDouble(key);</span>
         } else {
-<span class="fc" id="L68">            throw new InvalidParameterException();</span>
+<span class="fc" id="L165">            throw new InvalidParameterException();</span>
         }
     }
 
@@ -79,12 +176,13 @@ public class Parameters {
      * @return the parameter value as an integer
      */
     public int getInt(String key) {
-<span class="fc bfc" id="L82" title="All 2 branches covered.">        if (distributions.containsKey(key)) {</span>
-<span class="fc" id="L83">            return distributions.get(key).getIntValue();</span>
-<span class="fc bfc" id="L84" title="All 2 branches covered.">        } else if (popParameters.contains(key)) {</span>
-<span class="fc" id="L85">            return popParameters.getInt(key);</span>
+<span class="fc" id="L179">        build(key);</span>
+<span class="fc bfc" id="L180" title="All 2 branches covered.">        if (distributions.containsKey(key)) {</span>
+<span class="fc" id="L181">            return distributions.get(key).getIntValue();</span>
+<span class="fc bfc" id="L182" title="All 2 branches covered.">        } else if (popParameters.contains(key)) {</span>
+<span class="fc" id="L183">            return popParameters.getInt(key);</span>
         } else {
-<span class="fc" id="L87">            throw new InvalidParameterException();</span>
+<span class="fc" id="L185">            throw new InvalidParameterException();</span>
         }
     }
 
@@ -95,10 +193,10 @@ public class Parameters {
      * @return the parameter value as a string
      */
     public String getString(String key) {
-<span class="fc bfc" id="L98" title="All 2 branches covered.">        if (popParameters.contains(key)) {</span>
-<span class="fc" id="L99">            return popParameters.get(key);</span>
+<span class="fc bfc" id="L196" title="All 2 branches covered.">        if (popParameters.contains(key)) {</span>
+<span class="fc" id="L197">            return popParameters.get(key);</span>
         } else {
-<span class="fc" id="L101">            throw new InvalidParameterException();</span>
+<span class="fc" id="L199">            throw new InvalidParameterException();</span>
         }
     }
 
@@ -109,10 +207,11 @@ public class Parameters {
      * @return the parameter value as a distribution
      */
     public Distribution getDistribution(String key) {
-<span class="pc bpc" id="L112" title="1 of 2 branches missed.">        if (distributions.containsKey(key)) {</span>
-<span class="fc" id="L113">            return distributions.get(key);</span>
+<span class="fc" id="L210">        build(key);</span>
+<span class="pc bpc" id="L211" title="1 of 2 branches missed.">        if (distributions.containsKey(key)) {</span>
+<span class="fc" id="L212">            return distributions.get(key);</span>
         } else {
-<span class="nc" id="L115">            throw new InvalidParameterException();</span>
+<span class="nc" id="L214">            throw new InvalidParameterException();</span>
         }
     }
 
@@ -123,7 +222,7 @@ public class Parameters {
      * @return the filtered box
      */
     public MiniBox filter(String code) {
-<span class="fc" id="L126">        return popParameters.filter(code);</span>
+<span class="fc" id="L225">        return popParameters.filter(code);</span>
     }
 
     /**
@@ -132,29 +231,30 @@ public class Parameters {
      * &lt;p&gt;Instances are equal if (1) both parameters have the same population parameters and (2)
      * both parameters have the same distributions. Note that distributions are the same if they
      * have the same distribution parameters; the value pulled from each distribution is ignored.
+     * For lazy instances, only distributions that have been built are compared.
      *
      * @param parameters the {@code Parameters} to compare to
      * @return {@code true} if contents match, {@code false} otherwise
      */
     public boolean compare(Parameters parameters) {
-<span class="fc" id="L140">        HashSet&lt;String&gt; allKeys = new HashSet&lt;&gt;();</span>
-<span class="fc" id="L141">        allKeys.addAll(distributions.keySet());</span>
-<span class="fc" id="L142">        allKeys.addAll(parameters.distributions.keySet());</span>
+<span class="fc" id="L240">        HashSet&lt;String&gt; allKeys = new HashSet&lt;&gt;();</span>
+<span class="fc" id="L241">        allKeys.addAll(distributions.keySet());</span>
+<span class="fc" id="L242">        allKeys.addAll(parameters.distributions.keySet());</span>
 
-<span class="fc bfc" id="L144" title="All 2 branches covered.">        for (String key : allKeys) {</span>
-<span class="fc bfc" id="L145" title="All 2 branches covered.">            if (!distributions.containsKey(key)) {</span>
-<span class="fc" id="L146">                return false;</span>
-<span class="fc bfc" id="L147" title="All 2 branches covered.">            } else if (!parameters.distributions.containsKey(key)) {</span>
-<span class="fc" id="L148">                return false;</span>
-<span class="fc" id="L149">            } else if (!distributions</span>
-<span class="fc" id="L150">                    .get(key)</span>
-<span class="fc" id="L151">                    .getParameters()</span>
-<span class="fc bfc" id="L152" title="All 2 branches covered.">                    .compare(parameters.distributions.get(key).getParameters())) {</span>
-<span class="fc" id="L153">                return false;</span>
+<span class="fc bfc" id="L244" title="All 2 branches covered.">        for (String key : allKeys) {</span>
+<span class="fc bfc" id="L245" title="All 2 branches covered.">            if (!distributions.containsKey(key)) {</span>
+<span class="fc" id="L246">                return false;</span>
+<span class="fc bfc" id="L247" title="All 2 branches covered.">            } else if (!parameters.distributions.containsKey(key)) {</span>
+<span class="fc" id="L248">                return false;</span>
+<span class="fc" id="L249">            } else if (!distributions</span>
+<span class="fc" id="L250">                    .get(key)</span>
+<span class="fc" id="L251">                    .getParameters()</span>
+<span class="fc bfc" id="L252" title="All 2 branches covered.">                    .compare(parameters.distributions.get(key).getParameters())) {</span>
+<span class="fc" id="L253">                return false;</span>
             }
-<span class="fc" id="L155">        }</span>
+<span class="fc" id="L255">        }</span>
 
-<span class="fc" id="L157">        return popParameters.compare(parameters.popParameters);</span>
+<span class="fc" id="L257">        return popParameters.compare(parameters.popParameters);</span>
     }
 }
 </pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.11.202310140853</span></div></body></html>

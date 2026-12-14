@@ -165,7 +165,7 @@ public final class PottsCellContainer implements CellContainer {
             MersenneTwisterFast random,
             Parameters cellParameters) {
 <span class="fc" id="L167">        MiniBox popParameters = factory.getParameters(pop);</span>
-<span class="fc" id="L168">        Parameters parameters = new Parameters(popParameters, cellParameters, random);</span>
+<span class="fc" id="L168">        Parameters parameters = Parameters.lazy(popParameters, cellParameters, random);</span>
 
         // Get links for the cell population.
 <span class="fc" id="L171">        GrabBag links = factory.getLinks(pop);</span>
