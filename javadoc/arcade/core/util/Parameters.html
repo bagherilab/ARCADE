@@ -117,6 +117,17 @@ loadScripts(document, 'script');</script>
 <div class="col-last odd-row-color">
 <div class="block">Population parameters.</div>
 </div>
+<div class="col-first even-row-color"><code>(package private) final ec.util.MersenneTwisterFast</code></div>
+<div class="col-second even-row-color"><code><a href="#random" class="member-name-link">random</a></code></div>
+<div class="col-last even-row-color">
+<div class="block">Random number generator for building distributions on first read (<code>null</code> if eager).</div>
+</div>
+<div class="col-first odd-row-color"><code>(package private) final <a href="https://docs.oracle.com/en/java/javase/21/docs/api/java.base/java/util/HashMap.html" title="class or interface in java.util" class="external-link">HashMap</a><wbr>&lt;<a href="https://docs.oracle.com/en/java/javase/21/docs/api/java.base/java/lang/String.html" title="class or interface in java.lang" class="external-link">String</a>,<wbr><a href="Parameters.html" title="class in arcade.core.util">Parameters</a>&gt;</code></div>
+<div class="col-second odd-row-color"><code><a href="#rebaseSources" class="member-name-link">rebaseSources</a></code></div>
+<div class="col-last odd-row-color">
+<div class="block">Parent cell parameters to rebase each unbuilt distribution from, by key (<code>null</code> if
+ eager).</div>
+</div>
 </div>
 </section>
 </li>
@@ -125,14 +136,23 @@ loadScripts(document, 'script');</script>
 <section class="constructor-summary" id="constructor-summary">
 <h2>Constructor Summary</h2>
 <div class="caption"><span>Constructors</span></div>
-<div class="summary-table two-column-summary">
-<div class="table-header col-first">Constructor</div>
+<div class="summary-table three-column-summary">
+<div class="table-header col-first">Modifier</div>
+<div class="table-header col-second">Constructor</div>
 <div class="table-header col-last">Description</div>
+<div class="col-first even-row-color"><code>&nbsp;</code></div>
 <div class="col-constructor-name even-row-color"><code><a href="#%3Cinit%3E(arcade.core.util.MiniBox,arcade.core.util.Parameters,ec.util.MersenneTwisterFast)" class="member-name-link">Parameters</a><wbr>(<a href="MiniBox.html" title="class in arcade.core.util">MiniBox</a>&nbsp;popParameters,
  <a href="Parameters.html" title="class in arcade.core.util">Parameters</a>&nbsp;cellParameters,
  ec.util.MersenneTwisterFast&nbsp;random)</code></div>
 <div class="col-last even-row-color">
 <div class="block">Creates a cell <code>Parameters</code> instance.</div>
+</div>
+<div class="col-first odd-row-color"><code>private </code></div>
+<div class="col-constructor-name odd-row-color"><code><a href="#%3Cinit%3E(arcade.core.util.MiniBox,ec.util.MersenneTwisterFast,java.util.HashMap)" class="member-name-link">Parameters</a><wbr>(<a href="MiniBox.html" title="class in arcade.core.util">MiniBox</a>&nbsp;popParameters,
+ ec.util.MersenneTwisterFast&nbsp;random,
+ <a href="https://docs.oracle.com/en/java/javase/21/docs/api/java.base/java/util/HashMap.html" title="class or interface in java.util" class="external-link">HashMap</a>&lt;<a href="https://docs.oracle.com/en/java/javase/21/docs/api/java.base/java/lang/String.html" title="class or interface in java.lang" class="external-link">String</a>,<wbr><a href="Parameters.html" title="class in arcade.core.util">Parameters</a>&gt;&nbsp;rebaseSources)</code></div>
+<div class="col-last odd-row-color">
+<div class="block">Creates a lazy cell <code>Parameters</code> instance (see <a href="#lazy(arcade.core.util.MiniBox,arcade.core.util.Parameters,ec.util.MersenneTwisterFast)"><code>lazy(arcade.core.util.MiniBox, arcade.core.util.Parameters, ec.util.MersenneTwisterFast)</code></a>).</div>
 </div>
 </div>
 </section>
@@ -142,41 +162,58 @@ loadScripts(document, 'script');</script>
 <section class="method-summary" id="method-summary">
 <h2>Method Summary</h2>
 <div id="method-summary-table">
-<div class="table-tabs" role="tablist" aria-orientation="horizontal"><button id="method-summary-table-tab0" role="tab" aria-selected="true" aria-controls="method-summary-table.tabpanel" tabindex="0" onkeydown="switchTab(event)" onclick="show('method-summary-table', 'method-summary-table', 3)" class="active-table-tab">All Methods</button><button id="method-summary-table-tab2" role="tab" aria-selected="false" aria-controls="method-summary-table.tabpanel" tabindex="-1" onkeydown="switchTab(event)" onclick="show('method-summary-table', 'method-summary-table-tab2', 3)" class="table-tab">Instance Methods</button><button id="method-summary-table-tab4" role="tab" aria-selected="false" aria-controls="method-summary-table.tabpanel" tabindex="-1" onkeydown="switchTab(event)" onclick="show('method-summary-table', 'method-summary-table-tab4', 3)" class="table-tab">Concrete Methods</button></div>
+<div class="table-tabs" role="tablist" aria-orientation="horizontal"><button id="method-summary-table-tab0" role="tab" aria-selected="true" aria-controls="method-summary-table.tabpanel" tabindex="0" onkeydown="switchTab(event)" onclick="show('method-summary-table', 'method-summary-table', 3)" class="active-table-tab">All Methods</button><button id="method-summary-table-tab1" role="tab" aria-selected="false" aria-controls="method-summary-table.tabpanel" tabindex="-1" onkeydown="switchTab(event)" onclick="show('method-summary-table', 'method-summary-table-tab1', 3)" class="table-tab">Static Methods</button><button id="method-summary-table-tab2" role="tab" aria-selected="false" aria-controls="method-summary-table.tabpanel" tabindex="-1" onkeydown="switchTab(event)" onclick="show('method-summary-table', 'method-summary-table-tab2', 3)" class="table-tab">Instance Methods</button><button id="method-summary-table-tab4" role="tab" aria-selected="false" aria-controls="method-summary-table.tabpanel" tabindex="-1" onkeydown="switchTab(event)" onclick="show('method-summary-table', 'method-summary-table-tab4', 3)" class="table-tab">Concrete Methods</button></div>
 <div id="method-summary-table.tabpanel" role="tabpanel" aria-labelledby="method-summary-table-tab0">
 <div class="summary-table three-column-summary">
 <div class="table-header col-first">Modifier and Type</div>
 <div class="table-header col-second">Method</div>
 <div class="table-header col-last">Description</div>
-<div class="col-first even-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code>boolean</code></div>
-<div class="col-second even-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code><a href="#compare(arcade.core.util.Parameters)" class="member-name-link">compare</a><wbr>(<a href="Parameters.html" title="class in arcade.core.util">Parameters</a>&nbsp;parameters)</code></div>
+<div class="col-first even-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code>private void</code></div>
+<div class="col-second even-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code><a href="#build(java.lang.String)" class="member-name-link">build</a><wbr>(<a href="https://docs.oracle.com/en/java/javase/21/docs/api/java.base/java/lang/String.html" title="class or interface in java.lang" class="external-link">String</a>&nbsp;key)</code></div>
 <div class="col-last even-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4">
+<div class="block">Builds the distribution for the given key, if lazy and not yet built.</div>
+</div>
+<div class="col-first odd-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code>boolean</code></div>
+<div class="col-second odd-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code><a href="#compare(arcade.core.util.Parameters)" class="member-name-link">compare</a><wbr>(<a href="Parameters.html" title="class in arcade.core.util">Parameters</a>&nbsp;parameters)</code></div>
+<div class="col-last odd-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4">
 <div class="block">Compares two <code>Parameters</code> instances.</div>
 </div>
-<div class="col-first odd-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code><a href="MiniBox.html" title="class in arcade.core.util">MiniBox</a></code></div>
-<div class="col-second odd-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code><a href="#filter(java.lang.String)" class="member-name-link">filter</a><wbr>(<a href="https://docs.oracle.com/en/java/javase/21/docs/api/java.base/java/lang/String.html" title="class or interface in java.lang" class="external-link">String</a>&nbsp;code)</code></div>
-<div class="col-last odd-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4">
+<div class="col-first even-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code><a href="MiniBox.html" title="class in arcade.core.util">MiniBox</a></code></div>
+<div class="col-second even-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code><a href="#filter(java.lang.String)" class="member-name-link">filter</a><wbr>(<a href="https://docs.oracle.com/en/java/javase/21/docs/api/java.base/java/lang/String.html" title="class or interface in java.lang" class="external-link">String</a>&nbsp;code)</code></div>
+<div class="col-last even-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4">
 <div class="block">Filters parameters by the given code.</div>
 </div>
-<div class="col-first even-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code><a href="distributions/Distribution.html" title="interface in arcade.core.util.distributions">Distribution</a></code></div>
-<div class="col-second even-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code><a href="#getDistribution(java.lang.String)" class="member-name-link">getDistribution</a><wbr>(<a href="https://docs.oracle.com/en/java/javase/21/docs/api/java.base/java/lang/String.html" title="class or interface in java.lang" class="external-link">String</a>&nbsp;key)</code></div>
-<div class="col-last even-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4">
+<div class="col-first odd-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code><a href="distributions/Distribution.html" title="interface in arcade.core.util.distributions">Distribution</a></code></div>
+<div class="col-second odd-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code><a href="#getDistribution(java.lang.String)" class="member-name-link">getDistribution</a><wbr>(<a href="https://docs.oracle.com/en/java/javase/21/docs/api/java.base/java/lang/String.html" title="class or interface in java.lang" class="external-link">String</a>&nbsp;key)</code></div>
+<div class="col-last odd-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4">
 <div class="block">Gets the parameter value as a distribution, if it exists.</div>
 </div>
-<div class="col-first odd-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code>double</code></div>
-<div class="col-second odd-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code><a href="#getDouble(java.lang.String)" class="member-name-link">getDouble</a><wbr>(<a href="https://docs.oracle.com/en/java/javase/21/docs/api/java.base/java/lang/String.html" title="class or interface in java.lang" class="external-link">String</a>&nbsp;key)</code></div>
-<div class="col-last odd-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4">
+<div class="col-first even-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code>double</code></div>
+<div class="col-second even-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code><a href="#getDouble(java.lang.String)" class="member-name-link">getDouble</a><wbr>(<a href="https://docs.oracle.com/en/java/javase/21/docs/api/java.base/java/lang/String.html" title="class or interface in java.lang" class="external-link">String</a>&nbsp;key)</code></div>
+<div class="col-last even-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4">
 <div class="block">Gets the parameter value as a double.</div>
 </div>
-<div class="col-first even-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code>int</code></div>
-<div class="col-second even-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code><a href="#getInt(java.lang.String)" class="member-name-link">getInt</a><wbr>(<a href="https://docs.oracle.com/en/java/javase/21/docs/api/java.base/java/lang/String.html" title="class or interface in java.lang" class="external-link">String</a>&nbsp;key)</code></div>
-<div class="col-last even-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4">
+<div class="col-first odd-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code>int</code></div>
+<div class="col-second odd-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code><a href="#getInt(java.lang.String)" class="member-name-link">getInt</a><wbr>(<a href="https://docs.oracle.com/en/java/javase/21/docs/api/java.base/java/lang/String.html" title="class or interface in java.lang" class="external-link">String</a>&nbsp;key)</code></div>
+<div class="col-last odd-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4">
 <div class="block">Gets the parameter value as an integer.</div>
 </div>
-<div class="col-first odd-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code><a href="https://docs.oracle.com/en/java/javase/21/docs/api/java.base/java/lang/String.html" title="class or interface in java.lang" class="external-link">String</a></code></div>
-<div class="col-second odd-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code><a href="#getString(java.lang.String)" class="member-name-link">getString</a><wbr>(<a href="https://docs.oracle.com/en/java/javase/21/docs/api/java.base/java/lang/String.html" title="class or interface in java.lang" class="external-link">String</a>&nbsp;key)</code></div>
-<div class="col-last odd-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4">
+<div class="col-first even-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code><a href="https://docs.oracle.com/en/java/javase/21/docs/api/java.base/java/lang/String.html" title="class or interface in java.lang" class="external-link">String</a></code></div>
+<div class="col-second even-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code><a href="#getString(java.lang.String)" class="member-name-link">getString</a><wbr>(<a href="https://docs.oracle.com/en/java/javase/21/docs/api/java.base/java/lang/String.html" title="class or interface in java.lang" class="external-link">String</a>&nbsp;key)</code></div>
+<div class="col-last even-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4">
 <div class="block">Gets the parameter value as a string.</div>
+</div>
+<div class="col-first odd-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code>(package private) boolean</code></div>
+<div class="col-second odd-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code><a href="#hasDistribution(java.lang.String)" class="member-name-link">hasDistribution</a><wbr>(<a href="https://docs.oracle.com/en/java/javase/21/docs/api/java.base/java/lang/String.html" title="class or interface in java.lang" class="external-link">String</a>&nbsp;key)</code></div>
+<div class="col-last odd-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4">
+<div class="block">Checks if the given key is a distribution parameter (built or not yet built).</div>
+</div>
+<div class="col-first even-row-color method-summary-table method-summary-table-tab1 method-summary-table-tab4"><code>static <a href="Parameters.html" title="class in arcade.core.util">Parameters</a></code></div>
+<div class="col-second even-row-color method-summary-table method-summary-table-tab1 method-summary-table-tab4"><code><a href="#lazy(arcade.core.util.MiniBox,arcade.core.util.Parameters,ec.util.MersenneTwisterFast)" class="member-name-link">lazy</a><wbr>(<a href="MiniBox.html" title="class in arcade.core.util">MiniBox</a>&nbsp;popParameters,
+ <a href="Parameters.html" title="class in arcade.core.util">Parameters</a>&nbsp;cellParameters,
+ ec.util.MersenneTwisterFast&nbsp;random)</code></div>
+<div class="col-last even-row-color method-summary-table method-summary-table-tab1 method-summary-table-tab4">
+<div class="block">Creates a cell <code>Parameters</code> instance that builds distributions lazily.</div>
 </div>
 </div>
 </div>
@@ -209,6 +246,21 @@ loadScripts(document, 'script');</script>
 <div class="block">Map of parameter names to distributions.</div>
 </section>
 </li>
+<li>
+<section class="detail" id="rebaseSources">
+<h3>rebaseSources</h3>
+<div class="member-signature"><span class="modifiers">final</span>&nbsp;<span class="return-type"><a href="https://docs.oracle.com/en/java/javase/21/docs/api/java.base/java/util/HashMap.html" title="class or interface in java.util" class="external-link">HashMap</a>&lt;<a href="https://docs.oracle.com/en/java/javase/21/docs/api/java.base/java/lang/String.html" title="class or interface in java.lang" class="external-link">String</a>,<wbr><a href="Parameters.html" title="class in arcade.core.util">Parameters</a>&gt;</span>&nbsp;<span class="element-name">rebaseSources</span></div>
+<div class="block">Parent cell parameters to rebase each unbuilt distribution from, by key (<code>null</code> if
+ eager).</div>
+</section>
+</li>
+<li>
+<section class="detail" id="random">
+<h3>random</h3>
+<div class="member-signature"><span class="modifiers">final</span>&nbsp;<span class="return-type">ec.util.MersenneTwisterFast</span>&nbsp;<span class="element-name">random</span></div>
+<div class="block">Random number generator for building distributions on first read (<code>null</code> if eager).</div>
+</section>
+</li>
 </ul>
 </section>
 </li>
@@ -237,6 +289,21 @@ loadScripts(document, 'script');</script>
 </dl>
 </section>
 </li>
+<li>
+<section class="detail" id="&lt;init&gt;(arcade.core.util.MiniBox,ec.util.MersenneTwisterFast,java.util.HashMap)">
+<h3>Parameters</h3>
+<div class="member-signature"><span class="modifiers">private</span>&nbsp;<span class="element-name">Parameters</span><wbr><span class="parameters">(<a href="MiniBox.html" title="class in arcade.core.util">MiniBox</a>&nbsp;popParameters,
+ ec.util.MersenneTwisterFast&nbsp;random,
+ <a href="https://docs.oracle.com/en/java/javase/21/docs/api/java.base/java/util/HashMap.html" title="class or interface in java.util" class="external-link">HashMap</a>&lt;<a href="https://docs.oracle.com/en/java/javase/21/docs/api/java.base/java/lang/String.html" title="class or interface in java.lang" class="external-link">String</a>,<wbr><a href="Parameters.html" title="class in arcade.core.util">Parameters</a>&gt;&nbsp;rebaseSources)</span></div>
+<div class="block">Creates a lazy cell <code>Parameters</code> instance (see <a href="#lazy(arcade.core.util.MiniBox,arcade.core.util.Parameters,ec.util.MersenneTwisterFast)"><code>lazy(arcade.core.util.MiniBox, arcade.core.util.Parameters, ec.util.MersenneTwisterFast)</code></a>).</div>
+<dl class="notes">
+<dt>Parameters:</dt>
+<dd><code>popParameters</code> - the cell population parameters</dd>
+<dd><code>random</code> - the random number generator</dd>
+<dd><code>rebaseSources</code> - the parent parameters for each inherited distribution key</dd>
+</dl>
+</section>
+</li>
 </ul>
 </section>
 </li>
@@ -245,6 +312,57 @@ loadScripts(document, 'script');</script>
 <section class="method-details" id="method-detail">
 <h2>Method Details</h2>
 <ul class="member-list">
+<li>
+<section class="detail" id="lazy(arcade.core.util.MiniBox,arcade.core.util.Parameters,ec.util.MersenneTwisterFast)">
+<h3>lazy</h3>
+<div class="member-signature"><span class="modifiers">public static</span>&nbsp;<span class="return-type"><a href="Parameters.html" title="class in arcade.core.util">Parameters</a></span>&nbsp;<span class="element-name">lazy</span><wbr><span class="parameters">(<a href="MiniBox.html" title="class in arcade.core.util">MiniBox</a>&nbsp;popParameters,
+ <a href="Parameters.html" title="class in arcade.core.util">Parameters</a>&nbsp;cellParameters,
+ ec.util.MersenneTwisterFast&nbsp;random)</span></div>
+<div class="block">Creates a cell <code>Parameters</code> instance that builds distributions lazily.
+
+ <p>No <a href="distributions/Distribution.html" title="interface in arcade.core.util.distributions"><code>Distribution</code></a> is built, and no random number is drawn, until a parameter is
+ first read with <a href="#getDouble(java.lang.String)"><code>getDouble(java.lang.String)</code></a>, <a href="#getInt(java.lang.String)"><code>getInt(java.lang.String)</code></a>, or <a href="#getDistribution(java.lang.String)"><code>getDistribution(java.lang.String)</code></a>. A
+ distribution parameter that is never read never touches the random number generator, so
+ adding distribution-valued defaults does not change simulations that do not use them.
+
+ <p>If a parent cell parameters is passed and has a distribution for a key, the parent is kept
+ for that key. On first read, the parent's distribution is built (if it is not already) and
+ rebased, so the cell gets the same values as in eager mode. Only the timing of the draws
+ changes.</div>
+<dl class="notes">
+<dt>Parameters:</dt>
+<dd><code>popParameters</code> - the cell population parameters</dd>
+<dd><code>cellParameters</code> - the parent cell parameters</dd>
+<dd><code>random</code> - the random number generator</dd>
+<dt>Returns:</dt>
+<dd>the lazy parameters instance</dd>
+</dl>
+</section>
+</li>
+<li>
+<section class="detail" id="hasDistribution(java.lang.String)">
+<h3>hasDistribution</h3>
+<div class="member-signature"><span class="return-type">boolean</span>&nbsp;<span class="element-name">hasDistribution</span><wbr><span class="parameters">(<a href="https://docs.oracle.com/en/java/javase/21/docs/api/java.base/java/lang/String.html" title="class or interface in java.lang" class="external-link">String</a>&nbsp;key)</span></div>
+<div class="block">Checks if the given key is a distribution parameter (built or not yet built).</div>
+<dl class="notes">
+<dt>Parameters:</dt>
+<dd><code>key</code> - the parameter key</dd>
+<dt>Returns:</dt>
+<dd><code>true</code> if the key has a distribution, <code>false</code> otherwise</dd>
+</dl>
+</section>
+</li>
+<li>
+<section class="detail" id="build(java.lang.String)">
+<h3>build</h3>
+<div class="member-signature"><span class="modifiers">private</span>&nbsp;<span class="return-type">void</span>&nbsp;<span class="element-name">build</span><wbr><span class="parameters">(<a href="https://docs.oracle.com/en/java/javase/21/docs/api/java.base/java/lang/String.html" title="class or interface in java.lang" class="external-link">String</a>&nbsp;key)</span></div>
+<div class="block">Builds the distribution for the given key, if lazy and not yet built.</div>
+<dl class="notes">
+<dt>Parameters:</dt>
+<dd><code>key</code> - the parameter key</dd>
+</dl>
+</section>
+</li>
 <li>
 <section class="detail" id="getDouble(java.lang.String)">
 <h3>getDouble</h3>
@@ -324,7 +442,8 @@ loadScripts(document, 'script');</script>
 
  <p>Instances are equal if (1) both parameters have the same population parameters and (2)
  both parameters have the same distributions. Note that distributions are the same if they
- have the same distribution parameters; the value pulled from each distribution is ignored.</div>
+ have the same distribution parameters; the value pulled from each distribution is ignored.
+ For lazy instances, only distributions that have been built are compared.</div>
 <dl class="notes">
 <dt>Parameters:</dt>
 <dd><code>parameters</code> - the <code>Parameters</code> to compare to</dd>
