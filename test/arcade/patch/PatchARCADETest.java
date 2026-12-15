@@ -124,13 +124,13 @@ public class PatchARCADETest {
         org.junit.jupiter.api.Assumptions.assumeTrue(comparisonFilesProp != null);
         Path fixtures = Path.of(comparisonFilesProp).resolve("patch");
 
-        String[] names = {"basic"};
+        String[] names = {"basic", "simple-example"};
 
         for (String name : names) {
             String inputFile = name + ".xml";
             File expectedDir = fixtures.resolve(name + "-expected").toFile();
 
-            Path source = Path.of("input", inputFile);
+            Path source = fixtures.resolve(inputFile);
             Path setupFile = path.resolve(name + ".xml");
 
             Files.copy(source, setupFile);

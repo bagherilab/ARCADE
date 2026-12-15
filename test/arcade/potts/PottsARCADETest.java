@@ -130,7 +130,7 @@ public class PottsARCADETest {
             String inputFile = name + ".xml";
             File expectedDir = fixtures.resolve(name + "-expected").toFile();
 
-            Path source = Path.of("input", inputFile);
+            Path source = fixtures.resolve(inputFile);
             Path setupFile = path.resolve(name + ".xml");
 
             Files.copy(source, setupFile);

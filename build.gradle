@@ -178,7 +178,7 @@ task updateVersion (group: "versioning", description: "Syncs gradle version with
     }
 }
 
-def comparisonFilesVersion = "initial"
+def comparisonFilesVersion = "2"
 def comparisonFilesUrl = "https://github.com/bagherilab/arcade-file-comparison/archive/refs/tags/${comparisonFilesVersion}.zip"
 def comparisonFilesDir = layout.buildDirectory.dir("comparison-test-files/${comparisonFilesVersion}")
 
