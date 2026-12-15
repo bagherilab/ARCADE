@@ -1120,7 +1120,7 @@ public class PottsModuleFlyStemProliferation extends PottsModuleProliferationVol
      * <p>This method serves as a wrapper that delegates to either a deterministic or rule-based
      * differentiation mechanism depending on the value of {@code hasDeterministicDifferentiation}.
      *
-     * @param parentsLoc the location of the parent cell before division
+     * @param parentLoc the location of the parent cell before division
      * @param daughterLoc the location of the daughter cell after division
      * @param divisionPlane the plane of division for the daughter cell
      * @return {@code true} if the daughter should remain a stem cell; {@code false} if it should be
