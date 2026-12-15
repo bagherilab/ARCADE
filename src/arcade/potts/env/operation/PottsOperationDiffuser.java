@@ -39,16 +39,16 @@ public class PottsOperationDiffuser extends PottsOperation {
     final double r;
 
     /** Thomas super-diagonal factors along x. */
-    private final double[] cpX;
+    private final double[] upperFactorsX;
 
     /** Thomas inverse pivots along x. */
-    private final double[] invX;
+    private final double[] inversePivotsX;
 
     /** Thomas super-diagonal factors along y. */
-    private final double[] cpY;
+    private final double[] upperFactorsY;
 
     /** Thomas inverse pivots along y. */
-    private final double[] invY;
+    private final double[] inversePivotsY;
 
     /** Scratch array for forward sweeps. */
     private final double[] scratch;
@@ -80,37 +80,42 @@ public class PottsOperationDiffuser extends PottsOperation {
         double ds = lattice.getDs();
         r = diffusivity * substep / (ds * ds);
 
-        cpX = new double[latticeLength];
-        invX = new double[latticeLength];
-        cpY = new double[latticeWidth];
-        invY = new double[latticeWidth];
-        factor(r, cpX, invX);
-        factor(r, cpY, invY);
+        upperFactorsX = new double[latticeLength];
+        inversePivotsX = new double[latticeLength];
+        upperFactorsY = new double[latticeWidth];
+        inversePivotsY = new double[latticeWidth];
+        computeThomasFactors(r, upperFactorsX, inversePivotsX);
+        computeThomasFactors(r, upperFactorsY, inversePivotsY);
         scratch = new double[Math.max(latticeLength, latticeWidth)];
     }
 
     /**
      * Precomputes Thomas factors for the no-flux implicit operator I - r * second difference.
      *
+     * <p>Diffusion along one line of voxels gives a system of equations in which each voxel depends
+     * only on its two neighbors (a tridiagonal matrix). The Thomas algorithm solves it in one
+     * forward and one backward pass. The factors computed here depend only on {@code r} and the
+     * line length, so they are computed once and reused for every line and substep.
+     *
      * <p>Diagonal is 1 + r at the ends and 1 + 2r inside; off-diagonals are -r.
      *
      * @param r the dimensionless diffusion number
-     * @param cp the super-diagonal factors (output)
-     * @param inv the inverse pivots (output)
+     * @param upperFactors the super-diagonal factors (output)
+     * @param inversePivots the inverse pivots (output)
      */
-    static void factor(double r, double[] cp, double[] inv) {
-        int m = cp.length;
+    static void computeThomasFactors(double r, double[] upperFactors, double[] inversePivots) {
+        int m = upperFactors.length;
         if (m == 1) {
-            cp[0] = 0;
-            inv[0] = 1;
+            upperFactors[0] = 0;
+            inversePivots[0] = 1;
             return;
         }
-        inv[0] = 1 / (1 + r);
-        cp[0] = -r * inv[0];
+        inversePivots[0] = 1 / (1 + r);
+        upperFactors[0] = -r * inversePivots[0];
         for (int i = 1; i < m; i++) {
             double b = (i == m - 1) ? 1 + r : 1 + 2 * r;
-            inv[i] = 1 / (b + r * cp[i - 1]);
-            cp[i] = -r * inv[i];
+            inversePivots[i] = 1 / (b + r * upperFactors[i - 1]);
+            upperFactors[i] = -r * inversePivots[i];
         }
     }
 
@@ -120,15 +125,15 @@ public class PottsOperationDiffuser extends PottsOperation {
      * @param f the 2D field
      * @param j the y index
      */
-    private void solveX(double[][] f, int j) {
+    private void solveImplicitX(double[][] f, int j) {
         int m = latticeLength;
-        scratch[0] = f[0][j] * invX[0];
+        scratch[0] = f[0][j] * inversePivotsX[0];
         for (int i = 1; i < m; i++) {
-            scratch[i] = (f[i][j] + r * scratch[i - 1]) * invX[i];
+            scratch[i] = (f[i][j] + r * scratch[i - 1]) * inversePivotsX[i];
         }
         f[m - 1][j] = scratch[m - 1];
         for (int i = m - 2; i >= 0; i--) {
-            f[i][j] = scratch[i] - cpX[i] * f[i + 1][j];
+            f[i][j] = scratch[i] - upperFactorsX[i] * f[i + 1][j];
         }
     }
 
@@ -137,15 +142,15 @@ public class PottsOperationDiffuser extends PottsOperation {
      *
      * @param row the row {@code f[i]}
      */
-    private void solveY(double[] row) {
+    private void solveImplicitY(double[] row) {
         int m = latticeWidth;
-        scratch[0] = row[0] * invY[0];
+        scratch[0] = row[0] * inversePivotsY[0];
         for (int j = 1; j < m; j++) {
-            scratch[j] = (row[j] + r * scratch[j - 1]) * invY[j];
+            scratch[j] = (row[j] + r * scratch[j - 1]) * inversePivotsY[j];
         }
         row[m - 1] = scratch[m - 1];
         for (int j = m - 2; j >= 0; j--) {
-            row[j] = scratch[j] - cpY[j] * row[j + 1];
+            row[j] = scratch[j] - upperFactorsY[j] * row[j + 1];
         }
     }
 
@@ -156,10 +161,10 @@ public class PottsOperationDiffuser extends PottsOperation {
      */
     void diffuseSubstep(double[][] f) {
         for (int j = 0; j < latticeWidth; j++) {
-            solveX(f, j);
+            solveImplicitX(f, j);
         }
         for (int i = 0; i < latticeLength; i++) {
-            solveY(f[i]);
+            solveImplicitY(f[i]);
         }
     }
 
