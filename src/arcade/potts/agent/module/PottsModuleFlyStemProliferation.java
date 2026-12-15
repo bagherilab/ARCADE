@@ -530,9 +530,14 @@ public class PottsModuleFlyStemProliferation extends PottsModuleProliferationVol
 
         double daughterProspero = calculateDaughterProspero(basalVoxels, daughterLoc);
 
-        boolean isDaughterStem =
-                daughterStem(parentLoc, daughterLoc, divisionPlane, daughterProspero);
+        double parentProspero = ((PottsCellFly) cell).getProspero();
+        boolean daughterIsBasal = 2 * daughterProspero >= parentProspero;
+        PottsLocation basalLoc = daughterIsBasal ? daughterLoc : parentLoc;
+        PottsLocation apicalLoc = daughterIsBasal ? parentLoc : daughterLoc;
+        double basalProspero =
+                daughterIsBasal ? daughterProspero : parentProspero - daughterProspero;
 
+        boolean isDaughterStem = daughterStem(apicalLoc, basalLoc, divisionPlane, basalProspero);
         if (isDaughterStem) {
             makeDaughterStemCell(daughterLoc, sim, potts, random, daughterProspero);
 
@@ -1122,13 +1127,13 @@ public class PottsModuleFlyStemProliferation extends PottsModuleProliferationVol
      *     a GMC
      */
     public boolean daughterStem(
-            PottsLocation2D parentsLoc,
+            PottsLocation parentLoc,
             PottsLocation daughterLoc,
             Plane divisionPlane,
             double daughterProspero) {
         return hasDeterministicDifferentiation
                 ? daughterStemDeterministic(divisionPlane)
-                : daughterStemRuleBasedDifferentiation(parentsLoc, daughterLoc, daughterProspero);
+                : daughterStemRuleBasedDifferentiation(parentLoc, daughterLoc, daughterProspero);
     }
 
     /**
