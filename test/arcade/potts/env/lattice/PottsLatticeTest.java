@@ -13,7 +13,7 @@ public class PottsLatticeTest {
     private static final double EPSILON = 1E-12;
 
     static PottsLattice makeLattice(int length, int width) {
-        return new PottsLattice(length, width, 1, 3.0, 1.0 / 60, new MiniBox());
+        return new PottsLattice(length, width, 1, new MiniBox());
     }
 
     static PottsLocation mockLocation(Voxel... voxels) {
@@ -28,8 +28,6 @@ public class PottsLatticeTest {
         assertEquals(5, lattice.getLength());
         assertEquals(4, lattice.getWidth());
         assertEquals(1, lattice.getHeight());
-        assertEquals(3.0, lattice.getDs(), EPSILON);
-        assertEquals(1.0 / 60, lattice.getDt(), EPSILON);
         assertEquals(1, lattice.getField().length);
         assertEquals(5, lattice.getField()[0].length);
         assertEquals(4, lattice.getField()[0][0].length);

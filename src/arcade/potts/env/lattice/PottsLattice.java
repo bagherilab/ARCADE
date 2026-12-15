@@ -30,12 +30,6 @@ public class PottsLattice implements Lattice {
     /** Height of the array (z direction). */
     private final int height;
 
-    /** Spatial conversion factor [um/voxel]. */
-    private final double ds;
-
-    /** Temporal conversion factor [hours/tick]. */
-    private final double dt;
-
     /** Lattice parameters. */
     final MiniBox parameters;
 
@@ -45,37 +39,14 @@ public class PottsLattice implements Lattice {
      * @param length the length of array (x direction)
      * @param width the width of array (y direction)
      * @param height the height of array (z direction)
-     * @param ds the spatial conversion factor [um/voxel]
-     * @param dt the temporal conversion factor [hours/tick]
      * @param parameters the dictionary of layer parameters
      */
-    public PottsLattice(
-            int length, int width, int height, double ds, double dt, MiniBox parameters) {
+    public PottsLattice(int length, int width, int height, MiniBox parameters) {
         this.length = length;
         this.width = width;
         this.height = height;
-        this.ds = ds;
-        this.dt = dt;
         this.parameters = parameters;
         field = new double[height][length][width];
-    }
-
-    /**
-     * Gets the spatial conversion factor.
-     *
-     * @return the spatial conversion factor [um/voxel]
-     */
-    public double getDs() {
-        return ds;
-    }
-
-    /**
-     * Gets the temporal conversion factor.
-     *
-     * @return the temporal conversion factor [hours/tick]
-     */
-    public double getDt() {
-        return dt;
     }
 
     @Override

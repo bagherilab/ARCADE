@@ -16,11 +16,6 @@ public class PottsLatticeFactoryTest {
             field.setAccessible(true);
             field.setInt(series, Integer.parseInt(f[1]));
         }
-        for (String[] f : new String[][] {{"ds", "3"}, {"dt", "0.5"}}) {
-            java.lang.reflect.Field field = Series.class.getDeclaredField(f[0]);
-            field.setAccessible(true);
-            field.setDouble(series, Double.parseDouble(f[1]));
-        }
         series.layers = layers;
         return series;
     }
@@ -47,8 +42,6 @@ public class PottsLatticeFactoryTest {
         PottsLattice lattice = factory.lattices.get("PDGF");
         assertEquals(7, lattice.getLength());
         assertEquals(5, lattice.getWidth());
-        assertEquals(3, lattice.getDs(), 1E-12);
-        assertEquals(0.5, lattice.getDt(), 1E-12);
         assertEquals(1.5, lattice.getField()[0][6][4], 1E-12);
     }
 
