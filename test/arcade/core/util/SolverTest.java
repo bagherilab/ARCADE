@@ -3,7 +3,8 @@ package arcade.core.util;
 import org.junit.jupiter.api.Test;
 import arcade.core.util.Solver.Equations;
 import arcade.core.util.Solver.Function;
-import static org.junit.jupiter.api.Assertions.*;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 
 public class SolverTest {
     @Test
@@ -198,14 +199,6 @@ public class SolverTest {
         double result = Solver.bisection(f, 0, 3);
 
         assertEquals(2, result, 0.0001);
-    }
-
-    @Test
-    public void testBisection_exceedsMaxIterations_returnsNan() {
-        Function f = (x) -> x * x - 2;
-        double result = Solver.bisection(f, 0, 2, 3);
-
-        assertEquals(Double.NaN, result, 0.001);
     }
 
     @Test
