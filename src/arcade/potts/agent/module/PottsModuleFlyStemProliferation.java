@@ -52,7 +52,7 @@ public class PottsModuleFlyStemProliferation extends PottsModuleProliferationVol
      */
     final double basalThreshold;
 
-    /** Threshold concentration of Prospero in daughter cell to determine cell identity. */
+    /** Threshold concentration of Prospero in basal cell to determine cell identity. */
     final double tfConcentration;
 
     /** Wild type stem cell split offset percent for x (0-100). */
@@ -122,7 +122,7 @@ public class PottsModuleFlyStemProliferation extends PottsModuleProliferationVol
         RELATIVE_POSITION,
 
         /**
-         * Symmetric if the daughter's Prospero concentration is less than or equal to the
+         * Symmetric if the basal cell's Prospero concentration is less than or equal to the
          * tfConcentration threshold
          */
         TF_CONCENTRATION
@@ -166,8 +166,9 @@ public class PottsModuleFlyStemProliferation extends PottsModuleProliferationVol
      * Ruleset deciding whether a division is symmetric (both daughters stay neuroblasts). Used only
      * when {@link #hasDeterministicDifferentiation} is false. `size`: the larger daughter's share
      * of the combined volume is below {@link #equalityOffsetPercentY}. `relative_position`: the
-     * daughters' centroids are within {@link #range} along the cell's apical axis. Which daughter
-     * becomes the GMC on an asymmetric division is decided separately, by {@link
+     * daughters' centroids are within {@link #range} along the cell's apical axis.
+     * `tf_concentration`: the basal cell's Prospero concentration reaches a threshold. Which
+     * daughter becomes the GMC on an asymmetric division is decided separately, by {@link
      * #differentiationRuleset}.
      */
     final SymmetricDivisionRuleset symmetricDivisionRuleset;
@@ -1024,28 +1025,29 @@ public class PottsModuleFlyStemProliferation extends PottsModuleProliferationVol
      * division yields two neuroblasts. Setting the relevant threshold near zero suppresses that in
      * practice while leaving the mechanism available.
      *
-     * @param loc1 one cell location post division
-     * @param loc2 the other cell location post division
-     * @return whether or not the daughter cell should be a stem cell
+     * @param apicalLoc the apical cell post division
+     * @param basalLoc the basal cell post division
+     * @param basalProspero the Prospero held by the basal cell
+     * @return whether the division is symmetric
      */
     private boolean daughterStemRuleBasedDifferentiation(
-            PottsLocation loc1, PottsLocation loc2, double daughterProspero) {
+            PottsLocation apicalLoc, PottsLocation basalLoc, double basalProspero) {
         StemType stemType = ((PottsCellFlyStem) cell).getStemType();
         if (stemType != StemType.WT && stemType != StemType.MUDMUT) {
             throw new IllegalArgumentException("Invalid stem type: " + stemType);
         }
         switch (symmetricDivisionRuleset) {
             case SIZE:
-                return isSizeSymmetric(loc1, loc2);
+                return isSizeSymmetric(apicalLoc, basalLoc);
             case RELATIVE_POSITION:
                 return centroidsAreWithinRangeAlongApicalAxis(
-                        loc1.getCentroid(),
-                        loc2.getCentroid(),
+                        apicalLoc.getCentroid(),
+                        basalLoc.getCentroid(),
                         ((PottsCellFlyStem) cell).getApicalAxis(),
                         range);
             case TF_CONCENTRATION:
-                double daughterConcentration = prosperoConcentration(daughterProspero, loc2);
-                return daughterConcentration <= tfConcentration;
+                double basalConcentration = prosperoConcentration(basalProspero, basalLoc);
+                return basalConcentration <= tfConcentration;
             default:
                 throw new IllegalArgumentException(
                         "Invalid symmetric division ruleset: " + symmetricDivisionRuleset);
@@ -1120,20 +1122,20 @@ public class PottsModuleFlyStemProliferation extends PottsModuleProliferationVol
      * <p>This method serves as a wrapper that delegates to either a deterministic or rule-based
      * differentiation mechanism depending on the value of {@code hasDeterministicDifferentiation}.
      *
-     * @param parentLoc the location of the parent cell before division
-     * @param daughterLoc the location of the daughter cell after division
-     * @param divisionPlane the plane of division for the daughter cell
-     * @return {@code true} if the daughter should remain a stem cell; {@code false} if it should be
-     *     a GMC
+     * @param apicalLoc the apical cell after division
+     * @param basalLoc the basal cell after division
+     * @param divisionPlane the plane of division
+     * @param basalProspero the Prospero held by the basal cell
+     * @return {@code true} if the division is symmetric; {@code false} if one cell becomes a GMC
      */
     public boolean daughterStem(
-            PottsLocation parentLoc,
-            PottsLocation daughterLoc,
+            PottsLocation apicalLoc,
+            PottsLocation basalLoc,
             Plane divisionPlane,
-            double daughterProspero) {
+            double basalProspero) {
         return hasDeterministicDifferentiation
                 ? daughterStemDeterministic(divisionPlane)
-                : daughterStemRuleBasedDifferentiation(parentLoc, daughterLoc, daughterProspero);
+                : daughterStemRuleBasedDifferentiation(apicalLoc, basalLoc, basalProspero);
     }
 
     /**
@@ -1328,10 +1330,10 @@ public class PottsModuleFlyStemProliferation extends PottsModuleProliferationVol
             case RANDOM:
                 return random.nextBoolean() ? parentLoc : daughterLoc;
             case APICAL_GMC:
-                PottsLocation basalLoc =
+                PottsLocation furtherAlongNormalLoc =
                         PottsLocation.getLocationFurtherAlongAxis(
                                 parentLoc, daughterLoc, divisionPlaneNormal);
-                return (basalLoc == parentLoc) ? daughterLoc : parentLoc;
+                return (furtherAlongNormalLoc == parentLoc) ? daughterLoc : parentLoc;
             case HIGHER_PROSPERO_GMC:
                 double dConc = prosperoConcentration(daughterProspero, daughterLoc);
                 double pConc = prosperoConcentration(parentProspero - daughterProspero, parentLoc);
