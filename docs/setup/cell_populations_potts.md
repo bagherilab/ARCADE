@@ -119,14 +119,14 @@ The rules read the mean `GF` (growth factor), `ECM`, `INF`, `INJURY_SIGNAL`, and
 | ----- | ----- |
 | `fibroblast` | Proliferates when GF is above `GF_PROLIFERATION`. Differentiates into the `DIFFERENTIATION_TARGET` population when GF and ECM are above their thresholds (and `WOUND_MATRIX` above `WOUND_MATRIX_DIFFERENTIATION`, if set). Becomes senescent spontaneously or through the bystander routes. |
 | `myofibroblast` | Proliferates under the same conditions as fibroblasts. Becomes apoptotic when INF is above `INF_APOPTOSIS`. Matures after a mean of `MATURATION`; mature cells below `ECM_TENSION` become apoptotic with probability `TENSION_APOPTOSIS` (0 = at once) and cannot become senescent; mature cells at or above it become senescent with probability `SENESCENCE_RATE` once the time (including the series `offset`) reaches `SENESCENCE_START`. Becomes senescent through the bystander routes (for every cell, or with `BYSTANDER_MATURE` = 1 only for cells that can senesce directly). If `GF_SURVIVAL` is above 0, mature cells with GF below it become apoptotic with probability `GF_APOPTOSIS` (0 = at once), checked before tension (growth-factor withdrawal at the end of repair). |
-| `macrophage` | Does not proliferate. Senescent cells that touch a macrophage may be cleared. If `INF_POLARIZATION` is above 0, switches each tick between M1 (INF above the threshold) and M2 secretion rates. With `INJURY_ACTIVATION` above 0, a macrophage that is not M1 is M2 only while `INJURY_SIGNAL` is above it, and otherwise rests and secretes nothing. |
+| `macrophage` | Does not proliferate unless `INF_PROLIFERATION` is above 0; then a quiescent macrophage with INF above it enters the cell cycle with probability `INF_PROLIFERATION_RATE` (INF stands in for CSF1). Senescent cells that touch a macrophage may be cleared. If `INF_POLARIZATION` is above 0, switches each tick between M1 (INF above the threshold) and M2 secretion rates. With `INJURY_ACTIVATION` above 0, a macrophage that is not M1 is M2 only while `INJURY_SIGNAL` is above it, and otherwise rests and secretes nothing. |
 
 Wound healing cells are quiescent, proliferative, senescent, or apoptotic; any other state (for example, in a loaded cells file) causes an error.
 A quiescent cell becomes apoptotic with probability `BASAL_DEATH` each tick, before the class rules apply. Proliferative cells die through `proliferation/BASAL_APOPTOSIS_RATE`, and senescent cells only through clearance.
 A quiescent cell becomes proliferative when it can proliferate.
 A proliferative cell returns to quiescent if it can no longer proliferate during G1; after G1, it is committed to dividing.
 Fibroblasts and myofibroblasts need GF above `GF_PROLIFERATION` to start proliferating, and at least half of it to continue.
-All classes except macrophages are blocked from proliferating when the free fraction of voxels around the cell is below `CONTACT_FREE_FRACTION`.
+All classes are blocked from proliferating when the free fraction of voxels around the cell is below `CONTACT_FREE_FRACTION`.
 An empty voxel counts as free only if its matrix is in range: ECM below `CONTACT_ECM_MAX` (dense collagen leaves no room to grow) and ECM + `WOUND_MATRIX` at least `CONTACT_MATRIX_MIN` (the cell needs matrix to attach to). Each limit is off at 0. Missing layers read 0.
 
 Differentiation replaces the fibroblast with a cell of the target population that has the same id, age, divisions, state, and location.
@@ -149,6 +149,8 @@ Wound healing populations do not support regions; a `population.region` tag caus
 | `INJURY_ACTIVATION` | 0 | concentration | threshold on mean `INJURY_SIGNAL` for the M2 phenotype; below it a macrophage that is not M1 rests and secretes nothing; 0 means no gate; needs `INF_POLARIZATION` above 0 |
 | `M1_RATE_[LAYER]` | 0 | amount/hour | macrophages only: secretion rate into the layer in the M1 phenotype |
 | `M2_RATE_[LAYER]` | 0 | amount/hour | macrophages only: secretion rate into the layer in the M2 phenotype |
+| `INF_PROLIFERATION` | 0 | concentration | macrophages only: threshold on INF for entering the cell cycle (at least half of it to continue in G1); 0 means macrophages do not proliferate |
+| `INF_PROLIFERATION_RATE` | 0 | 1/hour | macrophages only: probability of entering the cell cycle above `INF_PROLIFERATION`; must be above 0 exactly when `INF_PROLIFERATION` is |
 | `GF_PROLIFERATION` | 0.1 | concentration | threshold on GF for proliferation |
 | `GF_DIFFERENTIATION` | 0.1 | concentration | threshold on GF for differentiation |
 | `ECM_DIFFERENTIATION` | 0.5 | concentration | threshold on ECM for differentiation |
