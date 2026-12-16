@@ -14,7 +14,7 @@ import arcade.patch.sim.PatchSimulation;
 import static org.mockito.Mockito.*;
 import static arcade.patch.util.PatchEnums.State;
 
-public class PatchModuleMigrationTest {
+public final class PatchModuleMigrationTest {
     PatchSimulation simMock;
 
     PatchGrid gridMock;

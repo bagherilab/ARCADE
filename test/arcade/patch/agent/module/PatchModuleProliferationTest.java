@@ -20,7 +20,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
 import static arcade.patch.util.PatchEnums.State;
 
-public class PatchModuleProliferationTest {
+public final class PatchModuleProliferationTest {
     PatchSimulation simMock;
 
     PatchLocation locationMock;
