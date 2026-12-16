@@ -33,6 +33,10 @@ import arcade.patch.agent.process.PatchProcessSignaling;
 import arcade.patch.env.grid.PatchGrid;
 import arcade.patch.env.location.PatchLocation;
 import arcade.patch.util.PatchEnums;
+import arcade.patch.util.PatchEnums.Domain;
+import arcade.patch.util.PatchEnums.Flag;
+import arcade.patch.util.PatchEnums.Ordering;
+import arcade.patch.util.PatchEnums.State;
 
 import static arcade.patch.util.PatchEnums.Domain;
 import static arcade.patch.util.PatchEnums.Flag;
@@ -433,7 +437,10 @@ public abstract class PatchCell implements Cell {
      * Selects best location for a cell to be added or move into.
      *
      * <p>Each free location is scored based on glucose availability and distance from the center of
-     * the simulation.
+     * the simulation. If ECM density effects are enabled ({@code ECM_BLOCK_THRESHOLD > 0}), the
+     * score is additionally scaled by the local ECM density using {@link #scaleScoreByECM}. Since
+     * this method is also used for daughter cell placement, ECM effects apply to both migration
+     * and proliferation.
      *
      * @param sim the simulation instance
      * @param random the random number generator
@@ -447,24 +454,16 @@ public abstract class PatchCell implements Cell {
         double currR = location.getPlanarDistance();
         int[] inds = new int[3];
         double[] scores = new double[3];
+
+        // ECM effects are only active if a positive blocking threshold is specified.
         double ecmBlockThreshold = parameters.getDouble("ECM_BLOCK_THRESHOLD");
-        Lattice ecmLattice =
-                ecmBlockThreshold > 0 ? sim.getLattice("ECM_DENSITY") : null;
+        Lattice ecmLattice = ecmBlockThreshold > 0 ? sim.getLattice("ECM_DENSITY") : null;
 
         // Check each free location for glucose and track the location with the
         // highest glucose concentration.
         if (locs.size() > 0) {
             for (int i = 0; i < locs.numObjs; i++) {
                 PatchLocation loc = (PatchLocation) (locs.get(i));
-
-                // Get ECM density at candidate location.
-                double ecmDensity =
-                        ecmLattice != null ? ecmLattice.getAverageValue(loc) : 0.0;
-
-                // Skip locations that exceed the ECM blocking threshold.
-                if (ecmBlockThreshold > 0 && ecmDensity >= ecmBlockThreshold) {
-                    continue;
-                }
 
                 // Calculate score by introducing error to the location check
                 // and adding affinity to move toward center.
@@ -473,9 +472,10 @@ public abstract class PatchCell implements Cell {
                 double dist = ((currR - loc.getPlanarDistance()) + 1) / 2.0;
                 double score = affinity * dist + (1 - affinity) * gluc;
 
-                // Scale destination preference by local ECM density.
-                if (ecmBlockThreshold > 0) {
-                    score *= (1.0 - ecmDensity / ecmBlockThreshold);
+                // Scale destination preference by local ECM density (only if ECM is turned on).
+                if (ecmLattice != null) {
+                    double ecmDensity = ecmLattice.getAverageValue(loc);
+                    score = scaleScoreByECM(score, ecmDensity, ecmBlockThreshold);
                 }
 
                 // Determine index for z position of location.
@@ -504,6 +504,24 @@ public abstract class PatchCell implements Cell {
         }
 
         return null;
+    }
+
+    /**
+     * Scales a location preference score by local ECM density.
+     *
+     * <p>The score is multiplied by {@code 1 - density / threshold}, clamped at zero. Locations
+     * with density at or above the blocking threshold therefore receive a score of zero and are
+     * never selected, while lower density locations are preferred.
+     *
+     * @param score the unscaled location score
+     * @param ecmDensity the ECM density at the candidate location
+     * @param ecmBlockThreshold the ECM density at or above which a location is inaccessible
+     * @return the ECM-scaled score
+     */
+    static double scaleScoreByECM(double score, double ecmDensity, double ecmBlockThreshold) {
+        // TODO: consider a biphasic response to ECM density.
+        double factor = Math.max(0.0, 1.0 - ecmDensity / ecmBlockThreshold);
+        return score * factor;
     }
 
     /**
