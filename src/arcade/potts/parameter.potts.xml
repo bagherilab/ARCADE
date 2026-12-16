@@ -175,7 +175,7 @@
 
     <!-- diffuser operation parameters -->
     <layer.operation operation="diffuser" id="DIFFUSIVITY" value="0" units="um^2/s" description="diffusivity of molecule" />
-    <layer.operation operation="diffuser" id="MAX_SUBSTEP" value="2" units="s" description="maximum diffusion substep" />
+    <layer.operation operation="diffuser" id="MAX_SUBSTEP" value="1" units="s" description="maximum diffusion substep" />
     <layer.operation operation="diffuser" id="DECAY_RATE" value="0" units="1/hour" conversion="DT" description="first-order decay applied inside the diffusion substeps (for fast decay, where a once-per-tick decayer leaves cells sensing the low point of each tick); 0 for none; not with a decayer on the same layer" />
 
     <!-- decayer operation parameters -->
