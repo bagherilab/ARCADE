@@ -39,11 +39,21 @@ public class PottsOperationDiffuserTest {
     }
 
     @Test
-    public void constructor_exactDivision_usesExactSubstepCount() {
-        PottsLattice l = lattice(5, 5, 3, 1.0 / 60, params(10, 30));
+    public void constructor_slowDiffusion_usesMaximumSubstep() {
+        PottsLattice l = lattice(5, 5, 3, 0.25, params(1.33, 1));
         PottsOperationDiffuser d = new PottsOperationDiffuser(l);
-        assertEquals(2, d.substeps);
-        assertEquals(30.0, d.substep, 1E-12);
+        assertEquals(900, d.substeps);
+        assertEquals(1.0, d.substep, 1E-12);
+    }
+
+    @Test
+    public void constructor_fastDiffusion_shortensSubstepToStabilityLimit() {
+        // The limit is 0.2 * 3 * 3 / 10 = 0.18 s, so 60 s needs 334 substeps.
+        PottsLattice l = lattice(5, 5, 3, 1.0 / 60, params(10, 1));
+        PottsOperationDiffuser d = new PottsOperationDiffuser(l);
+        assertEquals(334, d.substeps);
+        assertEquals(60.0 / 334, d.substep, 1E-12);
+        assertTrue(d.r <= PottsOperationDiffuser.MAX_RATE);
     }
 
     @Test
@@ -67,63 +77,50 @@ public class PottsOperationDiffuserTest {
         assertThrows(UnsupportedOperationException.class, () -> new PottsOperationDiffuser(l));
     }
 
-    // Max |A x - b| / max |b| for A = tridiag(-r, 1 + 2r, -r) with 1 + r at both ends.
-    static double tridiagonalResidual(double[] x, double[] b, double r) {
-        int n = x.length;
-        double worst = 0;
-        double scale = 0;
-        for (int i = 0; i < n; i++) {
-            double diag = (n == 1) ? 1 : (i == 0 || i == n - 1) ? 1 + r : 1 + 2 * r;
-            double ax = diag * x[i];
-            if (i > 0) {
-                ax -= r * x[i - 1];
-            }
-            if (i < n - 1) {
-                ax -= r * x[i + 1];
-            }
-            worst = Math.max(worst, Math.abs(ax - b[i]));
-            scale = Math.max(scale, Math.abs(b[i]));
+    @Test
+    public void diffuseSubstep_interiorSpike_spreadsToFourNeighbors() {
+        PottsLattice l = lattice(5, 5, 3, 1.0 / 3600, params(0.9, 1));
+        PottsOperationDiffuser d = new PottsOperationDiffuser(l);
+        assertEquals(0.1, d.r, 1E-12);
+
+        double[][] f = l.getField()[0];
+        f[2][2] = 1;
+        d.diffuseSubstep(f);
+
+        double[][] expected = {
+            {0, 0, 0, 0, 0},
+            {0, 0, 0.1, 0, 0},
+            {0, 0.1, 0.6, 0.1, 0},
+            {0, 0, 0.1, 0, 0},
+            {0, 0, 0, 0, 0}
+        };
+        for (int i = 0; i < 5; i++) {
+            assertArrayEquals(expected[i], f[i], 1E-12);
         }
-        return worst / scale;
     }
 
     @Test
-    public void diffuseSubstep_singleDirection_solvesTridiagonalSystem() {
-        // A field that varies along one axis only is unchanged by the other axis solve, so one
-        // substep must solve exactly the 1D system along the varying axis.
-        Random rng = new Random(7);
-        for (int n : new int[] {1, 2, 3, 10, 61}) {
-            for (double d : new double[] {0.01, 1, 100, 1000}) {
-                double[] b = new double[n];
-                for (int i = 0; i < n; i++) {
-                    b[i] = rng.nextDouble();
-                }
+    public void diffuseSubstep_cornerSpike_losesNothingThroughEdges() {
+        PottsLattice l = lattice(3, 4, 3, 1.0 / 3600, params(0.9, 1));
+        PottsOperationDiffuser d = new PottsOperationDiffuser(l);
 
-                PottsLattice alongX = lattice(n, 3, 3, 2.0 / 3600, params(d, 2));
-                PottsOperationDiffuser opX = new PottsOperationDiffuser(alongX);
-                double[][] fx = alongX.getField()[0];
-                for (int i = 0; i < n; i++) {
-                    for (int j = 0; j < 3; j++) {
-                        fx[i][j] = b[i];
-                    }
-                }
-                opX.diffuseSubstep(fx);
-                double[] x = new double[n];
-                for (int i = 0; i < n; i++) {
-                    x[i] = fx[i][1];
-                }
-                assertTrue(tridiagonalResidual(x, b, opX.r) < 1E-12, "x, n=" + n + ", D=" + d);
+        double[][] f = l.getField()[0];
+        f[0][0] = 1;
+        f[2][3] = 2;
+        d.diffuseSubstep(f);
 
-                PottsLattice alongY = lattice(3, n, 3, 2.0 / 3600, params(d, 2));
-                PottsOperationDiffuser opY = new PottsOperationDiffuser(alongY);
-                double[][] fy = alongY.getField()[0];
-                for (int i = 0; i < 3; i++) {
-                    fy[i] = b.clone();
-                }
-                opY.diffuseSubstep(fy);
-                assertTrue(tridiagonalResidual(fy[1], b, opY.r) < 1E-12, "y, n=" + n + ", D=" + d);
-            }
+        double[][] expected = {{0.8, 0.1, 0, 0}, {0.1, 0, 0, 0.2}, {0, 0, 0.2, 1.6}};
+        for (int i = 0; i < 3; i++) {
+            assertArrayEquals(expected[i], f[i], 1E-12);
         }
+    }
+
+    @Test
+    public void step_lineOfVoxels_staysUniformAcrossSingleVoxelAxis() {
+        PottsLattice l = lattice(1, 3, 3, 1.0 / 3600, params(0.9, 1));
+        l.getField()[0][0][1] = 1;
+        new PottsOperationDiffuser(l).step(null, null);
+        assertArrayEquals(new double[] {0.1, 0.8, 0.1}, l.getField()[0][0], 1E-12);
     }
 
     @Test
@@ -145,7 +142,7 @@ public class PottsOperationDiffuserTest {
 
     @Test
     public void step_spikeWithLargeRate_staysNonNegative() {
-        PottsLattice l = lattice(31, 31, 1, 1.0, params(1000, 60));
+        PottsLattice l = lattice(31, 31, 1, 1.0 / 60, params(1000, 60));
         l.getField()[0][15][15] = 1;
         PottsOperationDiffuser d = new PottsOperationDiffuser(l);
         for (int t = 0; t < 5; t++) {
@@ -160,8 +157,8 @@ public class PottsOperationDiffuserTest {
 
     @Test
     public void step_tickLength_doesNotChangeResult() {
-        PottsLattice minute = lattice(30, 20, 3, 1.0 / 60, params(20, 30));
-        PottsLattice hour = lattice(30, 20, 3, 1.0, params(20, 30));
+        PottsLattice minute = lattice(30, 20, 3, 1.0 / 60, params(1, 1));
+        PottsLattice hour = lattice(30, 20, 3, 1.0, params(1, 1));
         Random rng = new Random(2);
         for (int i = 0; i < 30; i++) {
             for (int j = 0; j < 20; j++) {
@@ -231,7 +228,7 @@ public class PottsOperationDiffuserTest {
     }
 
     @Test
-    public void step_pointSource_matchesGaussianAndConvergesInTime() {
+    public void step_pointSource_matchesGaussian() {
         double ds = 3;
         double d = 1;
         double t = 3600;
@@ -240,16 +237,10 @@ public class PottsOperationDiffuserTest {
         double centerExact = amp;
         double offsetExact = amp * Math.exp(-r * r / (4 * d * t));
 
-        double[] fine = pointSource(6);
-        double[] coarse = pointSource(60);
-        double[] reference = pointSource(0.5);
+        double[] result = pointSource(1);
 
-        assertEquals(centerExact, fine[0], 0.02 * centerExact);
-        assertEquals(offsetExact, fine[1], 0.02 * offsetExact);
-
-        double fineTimeError = Math.abs(fine[0] - reference[0]);
-        double coarseTimeError = Math.abs(coarse[0] - reference[0]);
-        assertTrue(fineTimeError < coarseTimeError);
+        assertEquals(centerExact, result[0], 0.02 * centerExact);
+        assertEquals(offsetExact, result[1], 0.02 * offsetExact);
     }
 
     // Holds x = 0 at 1, runs to steady state, returns measured decay length [um].
@@ -317,10 +308,8 @@ public class PottsOperationDiffuserTest {
 
     @Test
     public void step_pulsedSourceNearCell_defaultSubstepIsAccurate() {
-        double reference = pulsedRingBlockMean(0.1);
-        double fine = Math.abs(pulsedRingBlockMean(2) - reference) / reference;
-        double coarse = Math.abs(pulsedRingBlockMean(30) - reference) / reference;
-        assertTrue(fine < 0.03, "2 s error " + fine);
-        assertTrue(coarse > fine, "30 s error " + coarse + " should exceed 2 s error " + fine);
+        double reference = pulsedRingBlockMean(0.05);
+        double error = Math.abs(pulsedRingBlockMean(1) - reference) / reference;
+        assertTrue(error < 0.01, "1 s error " + error);
     }
 }
