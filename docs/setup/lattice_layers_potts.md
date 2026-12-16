@@ -53,7 +53,7 @@ Valid options include:
 | PARAMETER | DEFAULT | UNITS | DESCRIPTION |
 | --------- | ------- | ----- | ----------- |
 | `diffuser/DIFFUSIVITY` | 0 | µm²/s | diffusivity of the quantity |
-| `diffuser/MAX_SUBSTEP` | 2 | s | maximum diffusion substep |
+| `diffuser/MAX_SUBSTEP` | 1 | s | maximum diffusion substep |
 | `decayer/DECAY_RATE` | 0 | 1/hour | first-order decay rate |
 | `degrader/ENZYME` | `NONE` | | layer id of the enzyme that degrades this layer |
 | `degrader/RATE` | 0 | 1/(concentration·hour) | degradation rate per unit enzyme |
@@ -61,8 +61,10 @@ Valid options include:
 The degrader multiplies each voxel by exp(−rate × dt × enzyme).
 The enzyme must be a layer in the setup, or the simulation fails at setup.
 
-Unlike the patch operations, which are sized for the one-minute patch tick, potts operations support any tick length: diffusion uses an implicit scheme that is stable for any diffusivity, and decay uses the exact factor exp(-rate × dt).
-Smaller `MAX_SUBSTEP` values are more accurate next to secreting cells but slower.
+Potts operations support any tick length.
+This is different from the patch operations, which are sized for the one-minute patch tick.
+Diffusion uses the same finite difference method as patch, with enough substeps to cover the whole tick, and decay uses the exact factor exp(-rate × dt).
+Substeps are `MAX_SUBSTEP` long, or shorter if needed to keep the method stable (at most 0.2 × ds² / `DIFFUSIVITY`), so layers with a high diffusivity or small voxels take longer to run.
 
 ### Example: Diffusing and decaying layer
 

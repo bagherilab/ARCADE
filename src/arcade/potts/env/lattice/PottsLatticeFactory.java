@@ -47,6 +47,13 @@ public class PottsLatticeFactory implements LatticeFactory {
             return;
         }
 
+        Map<String, double[][][]> fields = loaded == null ? Map.of() : loaded;
+        for (String key : fields.keySet()) {
+            if (!series.layers.containsKey(key)) {
+                throw new IllegalArgumentException("loaded unknown layer [ " + key + " ]");
+            }
+        }
+
         for (String key : series.layers.keySet()) {
             MiniBox layer = series.layers.get(key);
             PottsLattice lattice =
@@ -57,7 +64,18 @@ public class PottsLatticeFactory implements LatticeFactory {
                             series.ds,
                             series.dt,
                             layer);
-            lattice.setField(layer.getDouble("INITIAL_CONCENTRATION"));
+
+            if (fields.containsKey(key)) {
+                double[][][] values = fields.get(key);
+                if (!hasDimensions(values, series.height, series.length, series.width)) {
+                    throw new IllegalArgumentException(
+                            "loaded layer [ " + key + " ] size mismatch");
+                }
+                lattice.setField(values);
+            } else {
+                lattice.setField(layer.getDouble("INITIAL_CONCENTRATION"));
+            }
+
             lattices.put(key, lattice);
         }
 
@@ -69,22 +87,6 @@ public class PottsLatticeFactory implements LatticeFactory {
                     throw new IllegalArgumentException(
                             "unknown degrader enzyme [ " + enzyme + " ]");
                 }
-            }
-        }
-
-        if (loaded != null) {
-            for (String key : loaded.keySet()) {
-                PottsLattice lattice = lattices.get(key);
-                if (lattice == null) {
-                    throw new IllegalArgumentException("loaded unknown layer [ " + key + " ]");
-                }
-                double[][][] values = loaded.get(key);
-                if (!hasDimensions(
-                        values, lattice.getHeight(), lattice.getLength(), lattice.getWidth())) {
-                    throw new IllegalArgumentException(
-                            "loaded layer [ " + key + " ] size mismatch");
-                }
-                lattice.setField(values);
             }
         }
     }

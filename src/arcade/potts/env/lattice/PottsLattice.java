@@ -176,20 +176,10 @@ public class PottsLattice implements Lattice {
         }
     }
 
-    /**
-     * Gets the voxels of a location.
-     *
-     * @param location the location
-     * @return the list of voxels
-     */
-    private static ArrayList<Voxel> voxels(Location location) {
-        return ((PottsLocation) location).getVoxels();
-    }
-
     @Override
     public double getTotalValue(Location location) {
         double total = 0;
-        for (Voxel v : voxels(location)) {
+        for (Voxel v : ((PottsLocation) location).getVoxels()) {
             total += field[v.z][v.x][v.y];
         }
         return total;
@@ -197,7 +187,7 @@ public class PottsLattice implements Lattice {
 
     @Override
     public double getAverageValue(Location location) {
-        ArrayList<Voxel> voxels = voxels(location);
+        ArrayList<Voxel> voxels = ((PottsLocation) location).getVoxels();
         if (voxels.isEmpty()) {
             return 0;
         }
@@ -209,21 +199,21 @@ public class PottsLattice implements Lattice {
         if (Double.isNaN(fraction)) {
             return;
         }
-        for (Voxel v : voxels(location)) {
+        for (Voxel v : ((PottsLocation) location).getVoxels()) {
             field[v.z][v.x][v.y] *= fraction;
         }
     }
 
     @Override
     public void incrementValue(Location location, double increment) {
-        for (Voxel v : voxels(location)) {
+        for (Voxel v : ((PottsLocation) location).getVoxels()) {
             field[v.z][v.x][v.y] += increment;
         }
     }
 
     @Override
     public void setValue(Location location, double value) {
-        for (Voxel v : voxels(location)) {
+        for (Voxel v : ((PottsLocation) location).getVoxels()) {
             field[v.z][v.x][v.y] = value;
         }
     }
