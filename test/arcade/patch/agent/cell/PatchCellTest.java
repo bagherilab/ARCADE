@@ -37,8 +37,6 @@ public class PatchCellTest {
 
     static PatchGrid gridMock;
 
-    static PatchLattice ecmLatticeMock;
-
     static MersenneTwisterFast randomMock;
 
     static int cellID = randomIntBetween(1, 10);
@@ -104,9 +102,6 @@ public class PatchCellTest {
         signalingMock = mock(PatchProcessSignaling.class);
         gridMock = mock(PatchGrid.class);
         doReturn(gridMock).when(simMock).getGrid();
-        ecmLatticeMock = mock(PatchLattice.class);
-        doReturn(0.0).when(ecmLatticeMock).getAverageValue(any(Location.class));
-        doReturn(ecmLatticeMock).when(simMock).getLattice("ECM_DENSITY");
         randomMock = mock(MersenneTwisterFast.class);
     }
 
@@ -162,7 +157,6 @@ public class PatchCellTest {
         doReturn(0).when(parametersMock).getInt(any(String.class));
         doReturn(2.0).when(parametersMock).getDouble("migration/MIGRATION_RATE");
         doReturn(2.0).when(locationMock).getCoordinateSize();
-        doReturn(0.0).when(ecmLatticeMock).getAverageValue(locationMock);
 
         PatchLocation newLocation = mock(PatchLocation.class);
 
@@ -1000,9 +994,6 @@ public class PatchCellTest {
         doReturn(5.0).when(blockedLocation).getPlanarDistance();
         doReturn(5.0).when(accessibleLocation).getPlanarDistance();
 
-        doReturn(1.0).when(ecmLatticeMock).getAverageValue(blockedLocation);
-        doReturn(0.5).when(ecmLatticeMock).getAverageValue(accessibleLocation);
-
         Bag locations = new Bag();
         locations.add(blockedLocation);
         locations.add(accessibleLocation);
@@ -1043,9 +1034,6 @@ public class PatchCellTest {
         doReturn(5.0).when(lowDensityLocation).getPlanarDistance();
         doReturn(5.0).when(highDensityLocation).getPlanarDistance();
 
-        doReturn(0.2).when(ecmLatticeMock).getAverageValue(lowDensityLocation);
-        doReturn(0.8).when(ecmLatticeMock).getAverageValue(highDensityLocation);
-
         Bag locations = new Bag();
         locations.add(highDensityLocation);
         locations.add(lowDensityLocation);
@@ -1067,7 +1055,6 @@ public class PatchCellTest {
         doReturn(1.0).when(parametersMock).getDouble("migration/ECM_MIGRATION_N");
 
         doReturn(2.0).when(locationMock).getCoordinateSize();
-        doReturn(0.5).when(ecmLatticeMock).getAverageValue(locationMock);
 
         PatchLocation newLocation = mock(PatchLocation.class);
 
