@@ -19,6 +19,7 @@ import arcade.patch.sim.PatchSimulation;
 import arcade.patch.util.PatchEnums;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.Mockito.*;
 import static arcade.core.ARCADETestUtilities.*;
 import static arcade.patch.util.PatchEnums.State;
@@ -168,6 +169,7 @@ public class PatchCellTest {
         verify(gridMock, never()).moveObject(cell, locationMock, newLocation);
 
         cell.module.step(randomMock, simMock);
+        verify(cell).selectBestLocation(simMock, randomMock);
         verify(gridMock).moveObject(cell, locationMock, newLocation);
         assertEquals(State.UNDEFINED, cell.getState());
     }
