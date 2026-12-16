@@ -142,7 +142,7 @@ public final class PottsCellFactory implements CellFactory {
     public PottsCellContainer createCellForPopulation(int id, int pop) {
         MiniBox population = popToParameters.get(pop);
         boolean regions = popToRegions.get(pop);
-        Parameters parameters = new Parameters(population, null, random);
+        Parameters parameters = Parameters.lazy(population, null, random);
 
         double criticalVolume = parameters.getDouble("CRITICAL_VOLUME");
         double criticalHeight = parameters.getDouble("CRITICAL_HEIGHT");
