@@ -37,7 +37,6 @@ import arcade.patch.util.PatchEnums.Domain;
 import arcade.patch.util.PatchEnums.Flag;
 import arcade.patch.util.PatchEnums.Ordering;
 import arcade.patch.util.PatchEnums.State;
-
 import static arcade.patch.util.PatchEnums.Domain;
 import static arcade.patch.util.PatchEnums.Flag;
 import static arcade.patch.util.PatchEnums.Ordering;
@@ -439,8 +438,8 @@ public abstract class PatchCell implements Cell {
      * <p>Each free location is scored based on glucose availability and distance from the center of
      * the simulation. If ECM density effects are enabled ({@code ECM_BLOCK_THRESHOLD > 0}), the
      * score is additionally scaled by the local ECM density using {@link #scaleScoreByECM}. Since
-     * this method is also used for daughter cell placement, ECM effects apply to both migration
-     * and proliferation.
+     * this method is also used for daughter cell placement, ECM effects apply to both migration and
+     * proliferation.
      *
      * @param sim the simulation instance
      * @param random the random number generator

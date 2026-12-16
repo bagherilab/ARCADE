@@ -11,7 +11,6 @@ import arcade.patch.env.grid.PatchGrid;
 import arcade.patch.env.lattice.PatchLattice;
 import arcade.patch.env.location.PatchLocation;
 import arcade.patch.sim.PatchSimulation;
-
 import static org.mockito.Mockito.*;
 import static arcade.patch.util.PatchEnums.State;
 

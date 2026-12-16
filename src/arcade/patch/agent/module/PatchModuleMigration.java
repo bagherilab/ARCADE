@@ -7,7 +7,6 @@ import arcade.core.util.Parameters;
 import arcade.patch.agent.cell.PatchCell;
 import arcade.patch.agent.cell.PatchCellCART;
 import arcade.patch.env.location.PatchLocation;
-
 import static arcade.patch.util.PatchEnums.State;
 
 /**
@@ -16,10 +15,10 @@ import static arcade.patch.util.PatchEnums.State;
  * <p>During migration, the module is stepped once after the number of ticks corresponding to
  * (distance to move) / {@code MIGRATION_RATE} has passed. The module will move the cell from one
  * location to the best valid location in the neighborhood.
- * 
- * <p>If ECM density is turned on (the simulation has an {@code ECM_DENSITY} lattice), the
- * migration duration is increased by the local ECM density using a Hill function. Otherwise, the
- * default migration behavior is unchanged.
+ *
+ * <p>If ECM density is turned on (the simulation has an {@code ECM_DENSITY} lattice), the migration
+ * duration is increased by the local ECM density using a Hill function. Otherwise, the default
+ * migration behavior is unchanged.
  */
 public class PatchModuleMigration extends PatchModule {
     /** Tracker for duration of cell movement. */
