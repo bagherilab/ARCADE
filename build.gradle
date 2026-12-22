@@ -6,7 +6,7 @@ plugins {
     id "io.github.surpsg.delta-coverage" version "2.5.0"
 }
 
-version = "3.3.0"
+version = "3.4.0"
 
 java {
     toolchain {
